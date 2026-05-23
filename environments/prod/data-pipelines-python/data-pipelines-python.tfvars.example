@@ -1,0 +1,102 @@
+aws_region  = "us-east-1"
+environment = "prod"
+
+# ECS Configuration
+ecs_cluster_name    = "Data-Pipeline-Python-Prod"
+ecs_service_name    = "data-pipelines-python-Prod-service-yud1evuo"
+ecs_task_family     = "data-pipelines-python-Prod"
+container_name      = "data-pipelines-python-Prod"
+ecs_desired_count   = 1
+docker_image_tag    = "latest"
+
+# Task Compute
+ecs_task_cpu    = "512"
+ecs_task_memory = "1024"
+container_port  = 8000
+
+# ECR
+ecr_repository_name       = "data-pipelines-python-prod"
+ecr_image_tag_mutability  = "MUTABLE"
+ecr_scan_on_push          = true
+
+# IAM Roles (existing)
+task_execution_role_name = "ecsTaskExecutionRole"
+task_role_name          = "data-pipelines-task-role"
+
+# VPC & Networking
+vpc_id = "vpc-032006fdcc7451f0b"
+
+alb_subnet_ids = [
+  "subnet-05128f143f6a35e7a",
+  "subnet-07fa97dcd4afcde07",
+  "subnet-08327b76a63f2bfeb",
+  "subnet-0938b9f19d621119e",
+  "subnet-099d5acb65e11f1b9",
+  "subnet-0db1fbf00c2f90b42"
+]
+
+# Load Balancer
+alb_name                  = "Data-Pipeline-Python-Prod"
+alb_security_group_name   = "ALB-data-pipelines-python-Prod"
+alb_security_group_id     = "sg-038d9e0d7a6943f06"
+target_group_name         = "Data-pipeline-Python-Prod"
+health_check_path         = "/health"
+health_check_grace_period_seconds = 120
+
+# Logging
+log_retention_days = 30
+
+# Secrets Manager
+secrets_manager_secret_name = "data-pipelines-python-prod"
+
+secret_keys = [
+  "API_ENV",
+  "API_HOST",
+  "API_PORT",
+  "AWS_REGION",
+  "CONNECTURE_BASE_PREFIX",
+  "CONNECTURE_DELETE_REMOTE_AFTER_SUCCESS",
+  "CONNECTURE_REMOTE_PATH",
+  "CONNECTURE_SECRET_NAME",
+  "CONNECTURE_SFTP_HOST",
+  "CONNECTURE_SFTP_PORT",
+  "CONNECTURE_SFTP_USER",
+  "COREAPI_BASE_URL",
+  "LOG_LEVEL",
+  "MEDWATCH_BASE_PREFIX",
+  "MEDWATCH_DELETE_REMOTE_AFTER_SUCCESS",
+  "MEDWATCH_REMOTE_PATH",
+  "MEDWATCH_SECRET_NAME",
+  "MEDWATCH_SFTP_HOST",
+  "MEDWATCH_SFTP_PORT",
+  "MEDWATCH_SFTP_USER",
+  "OTEL_SECRET_NAME",
+  "REVELEERLISHIST_BASE_PREFIX",
+  "REVELEERLISHIST_DELETE_REMOTE_AFTER_SUCCESS",
+  "REVELEERLISHIST_REMOTE_PATH",
+  "REVELEERLISHIST_SECRET_NAME",
+  "REVELEERLISHIST_SFTP_HOST",
+  "REVELEERLISHIST_SFTP_PORT",
+  "REVELEERLISHIST_SFTP_USER",
+  "REVELEERMMR_BASE_PREFIX",
+  "REVELEERMMR_DELETE_REMOTE_AFTER_SUCCESS",
+  "REVELEERMMR_REMOTE_PATH",
+  "REVELEERMMR_SECRET_NAME",
+  "REVELEERMMR_SFTP_HOST",
+  "REVELEERMMR_SFTP_PORT",
+  "REVELEERMMR_SFTP_USER",
+  "S3_BUCKET",
+  "SERVICE_NAME",
+  "VBA_BASE_PREFIX",
+  "VBA_REMOTE_PATH",
+  "VBA_SECRET_NAME",
+  "VBA_SFTP_HOST",
+  "VBA_SFTP_PORT",
+  "VBA_SFTP_USER",
+  "VENDORS",
+  "SQS_QUEUE_URL",
+  "ENABLE_SQS_LISTENER"
+]
+
+# Optional environment variables
+extra_environment = []

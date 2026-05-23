@@ -1,0 +1,9 @@
+=== Prod-specific values verification ===
+us-east-1 region:
+  default     = "us-east-1"
+qhs-xfer-prod bucket:
+  default     = "qhs-xfer-prod"
+prod environment:
+  default     = "prod"
+dynamodb_table terraform-locks-prod:
+    dynamodb_table = "terraform-locks-prod"

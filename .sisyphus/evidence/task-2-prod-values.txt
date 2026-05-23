@@ -1,0 +1,13 @@
+=== Scenario: Prod-specific values correct ===
+
+1. aws_region default = us-east-1:
+  default     = "us-east-1"
+   PASS
+
+2. s3_bucket_name default = qhs-xfer-prod:
+  default     = "qhs-xfer-prod"
+   PASS
+
+3. dynamodb_table = terraform-locks-prod:
+    dynamodb_table = "terraform-locks-prod"
+   PASS

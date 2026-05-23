@@ -1,0 +1,434 @@
+/* ================================================================
+ * AVESIS 834 Inbound Transformer - BENEFIT ENROLLMENT VALIDATION
+ * HIPAA 5010 Benefit Enrollment (005010X220A1)
+ * ================================================================
+ *
+ * Common 834 validation rules applicable across vendors:
+ *
+ * ISA/GS:
+ *   - Single ISA/IEA and GS/GE per file
+ *   - ISA12 = 00501, ISA15 in [T, P]
+ *   - GS01 = BE (Benefit Enrollment), GS08 = 005010X220A1
+ *
+ * BGN:
+ *   - BGN01 in [00, 15, 22]
+ *   - BGN08 (Action Code) in [2, 4, RX]
+ *
+ * Loop 1000A/1000B:
+ *   - Sponsor (P5) and Insurer (IN) with valid identification
+ *
+ * Loop 2000 (INS - Member Level):
+ *   - INS01 Y/N, INS02 relationship, INS03 maintenance types
+ *   - REF*0F (Subscriber Number) - required
+ *   - DTP dates validated for format
+ *
+ * Loop 2100A (Member Name):
+ *   - NM1 IL entity, last name required
+ *   - N3/N4 address, DMG demographics (DOB, gender)
+ *
+ * Loop 2300 (Health Coverage):
+ *   - HD segment with valid maintenance type
+ *   - DTP*348 benefit begin required
+ * ================================================================ */
+
+(
+  $input := $;
+
+  /* ============================================================
+   * ERROR ACCUMULATION INFRASTRUCTURE
+   * ============================================================ */
+
+  $collectErrors := function($results) {(
+    $results.**[$type($) = "object" and $exists($.errorCode)]
+  )};
+
+  /* ============================================================
+   * VALIDATION FUNCTIONS
+   * ============================================================ */
+
+  /* Ensure value is always an array (prevents JSONata singleton unwrapping from $filter) */
+  $toArray := function($v) { $type($v) = "array" ? $v : ($exists($v) ? [$v] : []) };
+
+  /* Validate date format CCYYMMDD */
+  $validateDate := function($date, $context) {(
+    $d := $exists($date) ? $string($date) : null;
+    $type($d) = "string" ? (
+      $length($d) = 8 ? (
+        $type($number($d)) = "number" ? (
+          $number($substring($d, 0, 4)) >= 1900 ?
+            null :
+            {"errorCode": "DATE_FORMAT", "context": $context, "severity": "ERROR", "expected": "CCYYMMDD (year >= 1900)", "actual": $d, "message": "Invalid date: " & $d & " (year must be >= 1900)"}
+        ) :
+          {"errorCode": "DATE_FORMAT", "context": $context, "severity": "ERROR", "expected": "CCYYMMDD (numeric)", "actual": $d, "message": "Invalid date: " & $d & " (must be numeric)"}
+      ) :
+        {"errorCode": "DATE_FORMAT", "context": $context, "severity": "ERROR", "expected": "CCYYMMDD (8 digits)", "actual": $d, "message": "Invalid date: " & $d & " (must be 8 digits)"}
+    ) : null
+  )};
+
+  /* Validate field is present and non-empty */
+  $requireField := function($value, $fieldName, $context) {(
+    $v := $exists($value) ? ($type($value) = "string" ? $trim($value) : $string($value)) : null;
+    ($type($v) = "string" and $length($v) > 0) ? null : {
+      "errorCode": "MISSING_REQUIRED",
+      "context": $context,
+      "severity": "ERROR",
+      "expected": $fieldName & " required",
+      "actual": "missing",
+      "message": $fieldName & " is required at " & $context
+    }
+  )};
+
+  /* Validate field length */
+  $validateMaxLength := function($value, $maxLength, $context) {(
+    $v := $exists($value) ? $string($value) : null;
+    $type($v) = "string" ? ($length($v) > $maxLength ?
+      {
+        "errorCode": "FIELD_TOO_LONG",
+        "context": $context,
+        "severity": "ERROR",
+        "expected": "max " & $maxLength & " characters",
+        "actual": $string($length($v)) & " characters",
+        "message": "Field exceeds max length at " & $context
+      } : null) : null
+  )};
+
+  /* Validate gender code */
+  $validateGender := function($gender, $context) {(
+    $exists($gender) ? (
+      $gender in ["M", "F", "U"] ?
+        null :
+        {"errorCode": "INVALID_GENDER", "context": $context, "severity": "ERROR", "expected": "M, F, or U", "actual": $gender, "message": "Invalid gender code: " & $gender}
+    ) : {
+      "errorCode": "MISSING_GENDER", "context": $context, "severity": "ERROR", "expected": "M, F, or U", "actual": "missing", "message": "Gender (DMG03) is required for all members"
+    }
+  )};
+
+  /* Validate state code */
+  $validateStateCode := function($state, $context) {(
+    $exists($state) ? (
+      $state in ["AL","AK","AZ","AR","CA","CO","CT","DE","DC","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY","AS","GU","MP","PR","VI"] ?
+        null :
+        {"errorCode": "INVALID_STATE", "context": $context, "severity": "ERROR", "expected": "valid US state/territory code", "actual": $state, "message": "Invalid state code: " & $state}
+    ) : null
+  )};
+
+  /* ============================================================
+   * INTERCHANGE LEVEL VALIDATION (ISA)
+   * ============================================================ */
+
+  $interchanges := $input.interchanges;
+
+  $allValidationResults := $exists($interchanges) ? ($count($interchanges) > 0 ? (
+
+    /* Require single ISA/IEA per file */
+    $count($interchanges) > 1 ?
+      [{"errorCode": "MULTIPLE_ISA", "context": "ISA", "severity": "ERROR", "expected": "1 ISA/IEA", "actual": $string($count($interchanges)), "message": "File must contain exactly one ISA/IEA interchange, found: " & $string($count($interchanges))}] :
+
+    $interchanges.{
+      "isaErrors": [
+        /* ISA12 - Version must be 00501 */
+        (ISA_12_Version = "00501" or ISA_12_Version = "501") ? null :
+          {"errorCode": "ISA_VERSION", "context": "ISA12", "severity": "ERROR", "expected": "00501", "actual": ISA_12_Version, "message": "ISA12 must be 00501, found: " & ISA_12_Version},
+
+        /* ISA15 - Usage Indicator must be T or P */
+        $exists(ISA_15_UsageIndicator) ? (ISA_15_UsageIndicator in ["T", "P"] ? null :
+          {"errorCode": "ISA_USAGE", "context": "ISA15", "severity": "ERROR", "expected": "T or P", "actual": ISA_15_UsageIndicator, "message": "ISA15 must be T (Test) or P (Production), found: " & ISA_15_UsageIndicator}) : null
+      ],
+
+      /* ============================================================
+       * FUNCTIONAL GROUP LEVEL VALIDATION (GS)
+       * ============================================================ */
+
+      "groupErrors": functional_groups.{
+
+        "gsErrors": [
+          /* GS01 must be BE (Benefit Enrollment) */
+          GS_01_FunctionalIdentifierCode = "BE" ? null :
+            {"errorCode": "GS_IDENTIFIER", "context": "GS01", "severity": "ERROR", "expected": "BE", "actual": GS_01_FunctionalIdentifierCode, "message": "GS01 must be BE (Benefit Enrollment), found: " & GS_01_FunctionalIdentifierCode},
+
+          /* GS08 must reference 005010X220A1 */
+          $exists(GS_08_Version) ? (($contains(GS_08_Version, "005010X220") or GS_08_Version = "005010X220A1") ? null :
+            {"errorCode": "GS_VERSION", "context": "GS08", "severity": "ERROR", "expected": "005010X220A1", "actual": GS_08_Version, "message": "GS08 must be 005010X220A1, found: " & GS_08_Version}) : null
+        ],
+
+        /* ============================================================
+         * TRANSACTION SET LEVEL VALIDATION (ST)
+         * ============================================================ */
+
+        "transactionErrors": transactions.{
+
+          "stErrors": [
+            ST_01_TransactionSetIdentifierCode = "834" ? null :
+              {"errorCode": "TRANSACTION_TYPE", "context": "ST01", "severity": "ERROR", "expected": "834", "actual": ST_01_TransactionSetIdentifierCode, "message": "ST01 must be 834, found: " & ST_01_TransactionSetIdentifierCode}
+          ],
+
+          "segmentErrors": [$exists(segments) ? ($count(segments) > 0 ? (
+
+            /* ============================================================
+             * BGN - Beginning Segment
+             * ============================================================ */
+
+            $bgn := segments[BGN_01][0];
+
+            /* Loop 1000A - Plan Sponsor */
+            $loop1000A := segments[$keys($) = "N1-1000A_loop"][0]."N1-1000A_loop";
+
+            /* Loop 1000B - Insurer/Payer */
+            $loop1000B := segments[$keys($) = "N1-1000B_loop"][0]."N1-1000B_loop";
+
+            /* Member wrappers (INS-2000_loop) */
+            $memberWrappers := $toArray($filter(segments, function($seg) { $exists($lookup($seg, "INS-2000_loop")) }));
+
+            [
+              /* ============================================================
+               * BGN Validation
+               * ============================================================ */
+              $exists($bgn) ? [
+                /* BGN01 - Transaction Set Purpose Code */
+                $bgn.BGN_01 in ["00", "15", "22"] ? null :
+                  {"errorCode": "BGN_PURPOSE", "context": "BGN01", "severity": "ERROR", "expected": "00, 15, or 22", "actual": $bgn.BGN_01, "message": "BGN01 must be 00 (Original), 15 (Re-Submission), or 22 (Info Copy), found: " & $bgn.BGN_01},
+
+                /* BGN03 - Transaction Set Creation Date */
+                $validateDate($bgn.BGN_03, "BGN03 (creation date)"),
+
+                /* BGN08 - Action Code */
+                $exists($bgn.BGN_08) ? ($bgn.BGN_08 in ["2", "4", "RX"] ? null :
+                  {"errorCode": "BGN_ACTION", "context": "BGN08", "severity": "WARNING", "expected": "2 (Change), 4 (Verify), or RX (Replace)", "actual": $bgn.BGN_08, "message": "BGN08 action code unexpected: " & $bgn.BGN_08}) : null
+              ] :
+                {"errorCode": "MISSING_BGN", "context": "BGN", "severity": "ERROR", "expected": "BGN segment", "actual": "missing", "message": "BGN (Beginning Segment) is required"},
+
+              /* ============================================================
+               * Loop 1000A - Plan Sponsor Validation
+               * ============================================================ */
+              $exists($loop1000A) ? ($count($loop1000A) > 0 ? (
+                $n1 := $loop1000A[N1_01][0];
+                $exists($n1) ? [
+                  $n1.N1_01 = "P5" ? null :
+                    {"errorCode": "SPONSOR_ENTITY", "context": "1000A N101", "severity": "ERROR", "expected": "P5 (Plan Sponsor)", "actual": $n1.N1_01, "message": "Loop 1000A N101 must be P5"},
+                  $requireField($n1.N1_04, "Sponsor Identifier (N104)", "1000A N104")
+                ] : null
+              ) : null) : {"errorCode": "MISSING_1000A", "context": "1000A", "severity": "ERROR", "expected": "N1-1000A loop", "actual": "missing", "message": "Loop 1000A (Plan Sponsor) is required"},
+
+              /* ============================================================
+               * Loop 1000B - Insurer/Payer Validation
+               * ============================================================ */
+              $exists($loop1000B) ? ($count($loop1000B) > 0 ? (
+                $n1 := $loop1000B[N1_01][0];
+                $exists($n1) ? [
+                  $n1.N1_01 = "IN" ? null :
+                    {"errorCode": "PAYER_ENTITY", "context": "1000B N101", "severity": "ERROR", "expected": "IN (Insurer)", "actual": $n1.N1_01, "message": "Loop 1000B N101 must be IN"},
+                  $requireField($n1.N1_04, "Insurer Identifier (N104)", "1000B N104")
+                ] : null
+              ) : null) : {"errorCode": "MISSING_1000B", "context": "1000B", "severity": "ERROR", "expected": "N1-1000B loop", "actual": "missing", "message": "Loop 1000B (Insurer/Payer) is required"},
+
+              /* ============================================================
+               * MEMBER LEVEL VALIDATION (Loop 2000 - INS segments)
+               * ============================================================ */
+              $exists($memberWrappers) ? ($count($memberWrappers) > 0 ? $map($memberWrappers, function($mw, $idx) {(
+                $loop := $lookup($mw, "INS-2000_loop");
+                $ins := ($filter($loop, function($i) { $exists($i.INS_01) }))[0];
+                $isSubscriber := $exists($ins) ? $ins.INS_01 = "Y" : false;
+                $memberLabel := "Member " & $string($idx + 1) & ($isSubscriber ? " (Subscriber)" : " (Dependent)");
+
+                /* REF segments at member level */
+                $refs := $filter($loop, function($i) { $exists($i.REF_01) });
+                $ref0F := ($filter($refs, function($r) { $r.REF_01 = "0F" }))[0];
+
+                /* DTP segments at member level */
+                $dtps := $filter($loop, function($i) { $exists($i.DTP_01) });
+                $dtp356 := ($filter($dtps, function($d) { $d.DTP_01 = "356" }))[0];
+                $dtp357 := ($filter($dtps, function($d) { $d.DTP_01 = "357" }))[0];
+                $dtp303 := ($filter($dtps, function($d) { $d.DTP_01 = "303" }))[0];
+
+                /* NM1 loop - Member Name (Loop 2100A) */
+                $nm1WrapperItem := ($filter($loop, function($i) { $exists($lookup($i, "NM1-2100A_loop")) }))[0];
+                $loop2100A := $exists($nm1WrapperItem) ? $lookup($nm1WrapperItem, "NM1-2100A_loop") : null;
+                $nm1 := $exists($loop2100A) ? ($filter($loop2100A, function($i) { $exists($i.NM1_01) }))[0] : null;
+                $n3 := $exists($loop2100A) ? ($filter($loop2100A, function($i) { $exists($i.N3_01) }))[0] : null;
+                $n4 := $exists($loop2100A) ? ($filter($loop2100A, function($i) { $exists($i.N4_01) }))[0] : null;
+                $dmg := $exists($loop2100A) ? ($filter($loop2100A, function($i) { $exists($i.DMG_01) }))[0] : null;
+
+                /* HD loop - Health Coverage (Loop 2300) */
+                $hdWrappers := $toArray($filter($loop, function($i) { $exists($lookup($i, "HD-2300_loop")) }));
+
+                [
+                  /* ============================
+                   * INS Segment Validation
+                   * ============================ */
+                  $exists($ins) ? [
+                    /* INS01 - Subscriber Indicator */
+                    $ins.INS_01 in ["Y", "N"] ? null :
+                      {"errorCode": "INS_INDICATOR", "context": $memberLabel & " INS01", "severity": "ERROR", "expected": "Y or N", "actual": $ins.INS_01, "message": "INS01 must be Y or N"},
+
+                    /* INS02 - Individual Relationship Code */
+                    $isSubscriber ? (
+                      $string($ins.INS_02) = "18" ? null :
+                        {"errorCode": "INS_RELATIONSHIP", "context": $memberLabel & " INS02", "severity": "ERROR", "expected": "18 (Self)", "actual": $ins.INS_02, "message": "INS02 must be 18 when INS01=Y"}
+                    ) : null,
+
+                    /* INS03 - Maintenance Type Code */
+                    $exists($ins.INS_03) ? ($string($ins.INS_03) in ["001", "021", "024", "025", "030"] ? null :
+                      {"errorCode": "INS_MAINTENANCE", "context": $memberLabel & " INS03", "severity": "ERROR", "expected": "001, 021, 024, 025, or 030", "actual": $ins.INS_03, "message": "Invalid INS03 maintenance type: " & $string($ins.INS_03)}) : null,
+
+                    /* INS05 - Benefit Status Code */
+                    $exists($ins.INS_05) ? ($ins.INS_05 in ["A", "C", "S", "T"] ? null :
+                      {"errorCode": "INS_BENEFIT_STATUS", "context": $memberLabel & " INS05", "severity": "ERROR", "expected": "A, C, S, or T", "actual": $ins.INS_05, "message": "Invalid INS05 benefit status: " & $ins.INS_05}) : null
+                  ] :
+                    {"errorCode": "MISSING_INS", "context": $memberLabel, "severity": "ERROR", "expected": "INS segment", "actual": "missing", "message": "INS segment required for each member"},
+
+                  /* ============================
+                   * REF*0F - Subscriber Number - Required
+                   * ============================ */
+                  $exists($ref0F) ? (
+                    $requireField($ref0F.REF_02, "Subscriber Number (REF*0F)", $memberLabel & " REF*0F")
+                  ) : {"errorCode": "MISSING_REF_0F", "context": $memberLabel & " REF*0F", "severity": "ERROR", "expected": "REF*0F (Subscriber Number)", "actual": "missing", "message": "REF*0F Subscriber Number is required"},
+
+                  /* ============================
+                   * DTP - Member Level Dates
+                   * At least one date segment expected
+                   * ============================ */
+                  ($exists($dtp356) or $exists($dtp357) or $exists($dtp303)) ? [
+                    $exists($dtp356) ? $validateDate($dtp356.DTP_03, $memberLabel & " DTP*356 (Eligibility Begin)") : null,
+                    $exists($dtp357) ? $validateDate($dtp357.DTP_03, $memberLabel & " DTP*357 (Eligibility End)") : null,
+                    $exists($dtp303) ? $validateDate($dtp303.DTP_03, $memberLabel & " DTP*303 (Maintenance Effective)") : null
+                  ] : {"errorCode": "MISSING_DTP", "context": $memberLabel & " DTP", "severity": "ERROR", "expected": "DTP*356, DTP*357, or DTP*303", "actual": "missing", "message": "At least one member-level date is required"},
+
+                  /* ============================================================
+                   * Loop 2100A - MEMBER NAME / DEMOGRAPHICS Validation
+                   * ============================================================ */
+                  $exists($loop2100A) ? ($count($loop2100A) > 0 ? [
+
+                    /* NM1 - Member Name */
+                    $exists($nm1) ? [
+                      $nm1.NM1_01 in ["IL", "74"] ? null :
+                        {"errorCode": "MEMBER_ENTITY", "context": $memberLabel & " NM101", "severity": "ERROR", "expected": "IL or 74", "actual": $nm1.NM1_01, "message": "NM101 must be IL (Insured) or 74 (Corrected Insured)"},
+
+                      $nm1.NM1_02 = "1" ? null :
+                        {"errorCode": "MEMBER_ENTITY_TYPE", "context": $memberLabel & " NM102", "severity": "ERROR", "expected": "1 (Person)", "actual": $nm1.NM1_02, "message": "NM102 must be 1 (Person)"},
+
+                      /* Last Name required */
+                      $requireField($nm1.NM1_03, "Member Last Name (NM103)", $memberLabel & " NM103"),
+                      $validateMaxLength($nm1.NM1_03, 60, $memberLabel & " NM103 (Last Name)"),
+                      $validateMaxLength($nm1.NM1_04, 35, $memberLabel & " NM104 (First Name)"),
+                      $validateMaxLength($nm1.NM1_05, 25, $memberLabel & " NM105 (Middle Name)")
+
+                    ] : {"errorCode": "MISSING_NM1", "context": $memberLabel & " 2100A", "severity": "ERROR", "expected": "NM1 segment", "actual": "missing", "message": "NM1 (Member Name) is required in loop 2100A"},
+
+                    /* N3 - Member Address */
+                    $exists($n3) ? [
+                      $requireField($n3.N3_01, "Address Line (N301)", $memberLabel & " N301"),
+                      $validateMaxLength($n3.N3_01, 55, $memberLabel & " N301 (Address)")
+                    ] : {"errorCode": "MISSING_N3", "context": $memberLabel & " N3", "severity": "ERROR", "expected": "N3 (Address)", "actual": "missing", "message": "N3 member address is required"},
+
+                    /* N4 - City/State/ZIP */
+                    $exists($n4) ? [
+                      $requireField($n4.N4_01, "City (N401)", $memberLabel & " N401"),
+                      $validateMaxLength($n4.N4_01, 30, $memberLabel & " N401 (City)"),
+                      $validateStateCode($n4.N4_02, $memberLabel & " N402 (State)"),
+                      $exists($n4.N4_03) ? ($length($string($n4.N4_03)) >= 5 ? null :
+                        {"errorCode": "ZIP_FORMAT", "context": $memberLabel & " N403", "severity": "ERROR", "expected": "min 5 chars", "actual": $n4.N4_03, "message": "Invalid ZIP code"}) : null
+                    ] : {"errorCode": "MISSING_N4", "context": $memberLabel & " N4", "severity": "ERROR", "expected": "N4 (City/State/ZIP)", "actual": "missing", "message": "N4 city/state/zip is required"},
+
+                    /* DMG - Demographics */
+                    $exists($dmg) ? [
+                      $dmg.DMG_01 = "D8" ? null :
+                        {"errorCode": "DMG_FORMAT", "context": $memberLabel & " DMG01", "severity": "ERROR", "expected": "D8", "actual": $dmg.DMG_01, "message": "DMG01 must be D8 (CCYYMMDD format)"},
+                      $validateDate($dmg.DMG_02, $memberLabel & " DMG02 (DOB)"),
+                      $validateGender($dmg.DMG_03, $memberLabel & " DMG03 (Gender)")
+                    ] : {"errorCode": "MISSING_DMG", "context": $memberLabel & " DMG", "severity": "ERROR", "expected": "DMG (Demographics)", "actual": "missing", "message": "DMG segment (DOB, Gender) is required"}
+
+                  ] :
+                    {"errorCode": "MISSING_2100A", "context": $memberLabel, "severity": "ERROR", "expected": "Loop 2100A", "actual": "empty", "message": "Loop 2100A (Member Name) must contain segments"}
+                  ) :
+                    {"errorCode": "MISSING_2100A", "context": $memberLabel, "severity": "ERROR", "expected": "Loop 2100A", "actual": "missing", "message": "Loop 2100A (Member Name) is required"},
+
+                  /* ============================================================
+                   * Loop 2300 - HEALTH COVERAGE Validation
+                   * ============================================================ */
+                  $exists($hdWrappers) ? ($count($hdWrappers) > 0 ? $map($hdWrappers, function($hdw, $hdIdx) {(
+                    $hdEntries := $lookup($hdw, "HD-2300_loop");
+                    $hd := ($filter($hdEntries, function($i) { $exists($i.HD_01) }))[0];
+                    $dtpHdEntries := $filter($hdEntries, function($i) { $exists($i.DTP_01) });
+                    $dtp348 := ($filter($dtpHdEntries, function($d) { $d.DTP_01 = "348" }))[0];
+                    $dtp349 := ($filter($dtpHdEntries, function($d) { $d.DTP_01 = "349" }))[0];
+                    $hdLabel := $memberLabel & " HD[" & $string($hdIdx + 1) & "]";
+
+                    [
+                      /* HD Segment */
+                      $exists($hd) ? [
+                        /* HD01 - Maintenance Type Code */
+                        $exists($hd.HD_01) ? ($string($hd.HD_01) in ["001", "002", "021", "024", "025", "026", "030", "032"] ? null :
+                          {"errorCode": "HD_MAINTENANCE", "context": $hdLabel & " HD01", "severity": "ERROR", "expected": "valid maintenance type", "actual": $hd.HD_01, "message": "Invalid HD01: " & $string($hd.HD_01)}) : null,
+
+                        /* HD03 - Insurance Line Code (validate if present) */
+                        $exists($hd.HD_03) ? ($hd.HD_03 in ["AG", "AH", "AJ", "AK", "DEN", "FAC", "HE", "HLT", "HMO", "LIT", "LTC", "MM", "MOD", "PDG", "POS", "PPO", "PRA", "PSY", "QM", "RPH", "SPV", "UR", "VIS"] ? null :
+                          {"errorCode": "HD_INSURANCE_LINE", "context": $hdLabel & " HD03", "severity": "WARNING", "expected": "valid insurance line code", "actual": $hd.HD_03, "message": "Unexpected HD03 insurance line: " & $hd.HD_03}) : null,
+
+                        /* HD05 - Coverage Level Code (situational) */
+                        $exists($hd.HD_05) ? ($hd.HD_05 in ["CHD", "DEP", "E1D", "E2D", "E3D", "E5D", "E6D", "E7D", "E8D", "E9D", "ECH", "EMP", "ESP", "FAM", "IND", "SPC", "SPO", "TWO"] ? null :
+                          {"errorCode": "HD_COVERAGE_LEVEL", "context": $hdLabel & " HD05", "severity": "ERROR", "expected": "valid coverage level", "actual": $hd.HD_05, "message": "Invalid HD05: " & $hd.HD_05}) : null
+
+                      ] : {"errorCode": "MISSING_HD", "context": $hdLabel, "severity": "ERROR", "expected": "HD segment", "actual": "missing", "message": "HD segment required in loop 2300"},
+
+                      /* DTP*348 - Benefit Begin Date (required) */
+                      $exists($dtp348) ?
+                        $validateDate($dtp348.DTP_03, $hdLabel & " DTP*348 (Benefit Begin)") :
+                        {"errorCode": "MISSING_DTP_348", "context": $hdLabel & " DTP*348", "severity": "ERROR", "expected": "DTP*348", "actual": "missing", "message": "DTP*348 (Benefit Begin) is required"},
+
+                      /* DTP*349 - Benefit End Date (validate if present) */
+                      $exists($dtp349) ? $validateDate($dtp349.DTP_03, $hdLabel & " DTP*349 (Benefit End)") : null
+                    ]
+                  )}) :
+                    {"errorCode": "MISSING_2300", "context": $memberLabel, "severity": "ERROR", "expected": "HD-2300 loop", "actual": "missing", "message": "At least one health coverage loop is required"}
+                  ) :
+                    {"errorCode": "MISSING_2300", "context": $memberLabel, "severity": "ERROR", "expected": "HD-2300 loop", "actual": "missing", "message": "At least one health coverage loop is required"}
+                ]
+              )}) :
+                {"errorCode": "NO_MEMBERS", "context": "Transaction", "severity": "ERROR", "expected": "INS-2000 loops", "actual": "none", "message": "No member loops (INS-2000) found"}
+              ) :
+                {"errorCode": "NO_MEMBERS", "context": "Transaction", "severity": "ERROR", "expected": "INS-2000 loops", "actual": "none", "message": "No member loops (INS-2000) found"}
+            ]
+          ) :
+            {"errorCode": "MISSING_SEGMENTS", "context": "Transaction", "severity": "ERROR", "expected": "segments", "actual": "missing", "message": "Transaction segments are required"}
+          ) :
+            {"errorCode": "MISSING_SEGMENTS", "context": "Transaction", "severity": "ERROR", "expected": "segments", "actual": "missing", "message": "Transaction segments are required"}]
+        }
+      }
+    }
+  ) :
+    [{"errorCode": "MISSING_INTERCHANGES", "context": "Root", "severity": "ERROR", "expected": "interchanges", "actual": "missing", "message": "No interchanges found in file"}]
+  ) :
+    [{"errorCode": "MISSING_INTERCHANGES", "context": "Root", "severity": "ERROR", "expected": "interchanges", "actual": "missing", "message": "No interchanges found in file"}];
+
+  /* ============================================================
+   * Flatten and summarize all errors
+   * ============================================================ */
+  $allErrors := $collectErrors($allValidationResults);
+
+  $errorSummary := $allErrors{
+    errorCode: $count($[errorCode = $$.errorCode])
+  };
+
+  /* ============================================================
+   * Output: Validation result with metadata
+   * ============================================================ */
+  $count($allErrors) > 0 ?
+    {
+      "_validationStatus": "FAILED",
+      "_errorCount": $count($allErrors),
+      "_errorSummary": $errorSummary,
+      "_errors": $allErrors,
+      "_transactionType": "834",
+      "_vendor": "Avesis",
+      "_standard": "005010X220A1",
+      "data": $input
+    } :
+    {
+      "_validationStatus": "PASSED",
+      "_errorCount": 0,
+      "_transactionType": "834",
+      "_vendor": "Avesis",
+      "_standard": "005010X220A1",
+      "data": $input
+    }
+)

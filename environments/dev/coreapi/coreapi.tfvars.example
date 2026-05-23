@@ -1,0 +1,98 @@
+# Development Environment Configuration
+aws_region     = "us-east-2"
+environment    = "dev"
+aws_account_id = "529088256236"
+
+# ECR Configuration
+ecr_repository_name       = "updatedcoreapidev"
+ecr_image_tag_mutability = "MUTABLE"
+ecr_scan_on_push         = true
+
+# ECS Configuration
+ecs_cluster_name  = "coreapi-Updated-dev"
+ecs_service_name  = "Updated-coreapi-dev-service"
+ecs_task_family   = "Updated-coreapi-dev"
+ecs_task_cpu      = "512"
+ecs_task_memory   = "2048"
+ecs_desired_count = 1
+
+# Container Configuration
+container_port = 8000
+
+# Docker Image
+docker_image_tag = "latest"
+
+# Task Roles
+task_execution_role_name = "ecsTaskExecutionRole"
+task_role_name           = "ecsTaskRole"
+
+# VPC and Networking
+vpc_id              = "vpc-00c06bd76378f5310"
+subnet_ids          = [
+    "subnet-0ff07c954589048e5"
+]
+security_group_ids  = [
+    "sg-0a30227bcbecfa73a"
+]
+
+# Load Balancer Subnets
+alb_subnet_ids = [
+  "subnet-08a5ce70db6a55be0",
+  "subnet-0990c97df0b8b176c",
+  "subnet-0ff07c954589048e5"
+]
+
+# Load Balancer Configuration
+alb_name                          = "Updated-coreapi-dev"
+alb_security_group_name           = "Alb-SG"
+target_group_name                 = "updated-coreapi-TG"
+ssl_certificate_arn               = "arn:aws:acm:us-east-2:529088256236:certificate/3a5d00b0-6f0e-4a69-af20-5ff5b5ca9f1e"
+health_check_grace_period_seconds = 150
+
+# Container Name (must match the name in task definition)
+container_name = "updatedcoreapi"
+
+# CloudWatch Logs
+log_retention_days = 7
+
+# Health Check Configuration
+health_check_path         = "/health"
+health_check_interval     = 30
+health_check_timeout      = 5
+health_check_retries      = 3
+health_check_start_period = 60
+
+# CoreAPI-specific Configuration
+api_host      = "0.0.0.0"
+api_port      = 8000
+container_env = "Development"
+debug         = "false"
+
+# CMS Configuration
+cms_base_url    = "https://htpms.cms.gov"
+cms_secret_name = "connecture-cms-key"
+
+# CORS Configuration
+cors_allowed_origins = ["https://dev-enroll.healthy-ms.com", "https://dev-directory.healthy-ms.com"]
+
+# Database Configuration (stored in AWS Secrets Manager)
+# Create a secret in AWS Secrets Manager with the name below containing your database URL
+# Example value: postgresql+psycopg2://username:password@host:5432/database?sslmode=require
+database_secret_name = "coreapi-dev-db"
+
+# ETL Settings
+etl_batch_size = 5000
+etl_data_path  = "./data"
+etl_log_level  = "DEBUG"
+
+# Keycloak Configuration
+keycloak_client_id   = "fastapi-client"
+keycloak_secret_name = "coreapi-keycloak-client-secret"
+keycloak_realm       = "master"
+keycloak_url         = "https://keymaster-dev.qualexahealthcare.com/"
+
+# Logging
+log_level = "DEBUG"
+
+# SQS Configuration
+sqs_job_queue_url = ""

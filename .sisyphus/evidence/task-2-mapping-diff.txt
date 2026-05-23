@@ -1,0 +1,10 @@
+=== Scenario: JSONATA mappings byte-identical ===
+
+diff 837P:
+  PASS: no diff
+
+diff 837I:
+  PASS: no diff
+
+diff 834:
+  PASS: no diff

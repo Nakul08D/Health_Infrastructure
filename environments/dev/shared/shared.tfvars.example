@@ -1,0 +1,99 @@
+# Example variables for shared NAT + private networking
+# Copy to shared.tfvars and adjust to your environment/account
+
+# Core
+aws_region = "us-east-2"
+environment = "dev"
+
+# B2BI (Reveleer) profile used in S3 bucket policy
+b2bi_reveleer_profile_id = "p-xxxxxxxxxxxxxxxxx"
+
+# Networking
+vpc_id            = "vpc-00c06bd76378f5310"
+public_subnet_id  = "subnet-08a5ce70db6a55be0" # Public subnet hosting the NAT
+
+# Existing Elastic IP allocation ID to attach to the NAT
+nat_eip_allocation_id = "eipalloc-0bd7a4a42c1b392f8"
+
+# Private subnets to create (one per AZ)
+availability_zones   = ["us-east-2a", "us-east-2b", "us-east-2c"]
+private_subnet_cidrs = [
+  "172.31.64.0/20",
+  "172.31.80.0/20",
+  "172.31.96.0/20",
+]
+
+# Secrets - SMTP and SFTP configuration (populate with real credentials before apply)
+smtp_config = {
+  username = "replace-with-smtp-username"
+  password = "replace-with-smtp-password"
+  host     = "replace-with-smtp-host"
+  port     = "replace-with-smtp-port"
+}
+
+sftp_config = {
+  username = "replace-with-sftp-username"
+  password = "replace-with-sftp-password"
+  host     = "replace-with-sftp-host"
+  port     = "replace-with-sftp-port"
+}
+
+greenback_health_sftp_config = {
+  host     = "replace-with-greenback-health-host"
+  username = "replace-with-greenback-health-username"
+  password = "replace-with-greenback-health-password" # pragma: allowlist secret
+  port     = "22"
+}
+
+# Connecture CMS API configuration
+connecture_cms_key_config = {
+  API_KEY    = "replace-with-connecture-api-key"
+  SECRET_KEY = "replace-with-connecture-secret-key"
+}
+
+# Sunfire SFTP configuration
+sunfire_sftp_config = {
+  hostname = "your-sunfire-hostname"
+  username = "your-sunfire-username"
+  password = "your-sunfire-password"
+}
+
+# Nomi Card ID SFTP configuration
+nomi_sftp_config = {
+  username   = "your-nomi-username"
+  host       = "your-nomi-hostname"
+  port       = "22"
+  privateKey = "-----BEGIN OPENSSH PRIVATE KEY-----\nyour-private-key-here\n-----END OPENSSH PRIVATE KEY-----"
+}
+
+# CAS Benefits SFTP credentials (shared secret name across environments)
+cas_benefits_sftp_credentials = {
+  AGENT    = "CAS_BENEFITS"
+  HOST     = "sftp.cas-benefits.example.com"
+  PORT     = "22"
+  PASSWORD = "replace-with-cas-benefits-password"
+}
+
+# Smart Data Solutions (SDS) FTP configuration
+sds_ftp_config = {
+  HOST     = "ftp.smartdatasolutions.example.com"
+  USERNAME = "replace-with-sds-username"
+  PASSWORD = "replace-with-sds-password"
+  PORT     = "22"
+}
+
+# AKOS MD SFTP configuration (shared secret name across environments)
+akos_md_sftp_config = {
+  host     = "replace-with-akos-md-host"
+  username = "replace-with-akos-md-username"
+  password = "replace-with-akos-md-password"
+  port     = "22"
+}
+
+# Medxoom SFTP configuration (shared secret name across environments)
+medxoom_sftp_config = {
+  host     = "replace-with-medxoom-host"
+  username = "replace-with-medxoom-username"
+  password = "replace-with-medxoom-password"
+  port     = "22"
+}

@@ -1,0 +1,6 @@
+=== Scenario: Resource structure with lifecycle block ===
+1. Count of awscc_b2bi_transformer:
+2
+
+2. Count of lifecycle blocks:
+1

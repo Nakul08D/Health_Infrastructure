@@ -1,0 +1,65 @@
+# Enroll Web QA Environment Variables
+# Copy this file to enroll-web.tfvars and fill in the values
+
+# AWS Configuration
+aws_region     = "us-west-1"
+environment    = "qa"
+aws_account_id = "529088256236"
+
+# VPC Configuration
+vpc_id = "vpc-09cd8663c2b84b41f"
+# Load Balancer Subnets (PUBLIC subnets required for internet-facing ALB)
+alb_subnet_ids = [
+  "subnet-0d4f0431f35096e15", # us-west-1a public subnet (192.168.1.0/24)
+  "subnet-083dea3ee5ba5d539"  # us-west-1b public subnet (192.168.2.0/24)
+]
+
+# ECR Configuration
+ecr_repository_name      = "enroll-web-qa"
+ecr_image_tag_mutability = "MUTABLE"
+ecr_scan_on_push         = false
+
+# ECS Configuration
+ecs_cluster_name   = "enroll-web-qa-cluster"
+ecs_service_name   = "enroll-web-qa-service"
+ecs_service_name_api = "enroll-web-qa-api-service"
+ecs_task_family    = "enroll-web-qa"
+ecs_task_cpu       = "512"
+ecs_task_memory    = "1024"
+
+# Task counts
+ecs_desired_count_frontend = 1
+ecs_desired_count_api      = 1
+
+# Container Configuration
+container_name          = "enroll-web"
+container_port_frontend = 3000
+container_port_api      = 3001
+container_memory        = 1024
+docker_image_tag        = "latest"
+
+# IAM Configuration
+task_execution_role_name = "ecsTaskExecutionRole-qa"
+
+# Load Balancer Configuration
+alb_name                   = "enroll-web-qa"
+alb_security_group_name    = "enroll-web-qa-alb-sg"
+target_group_name_frontend = "enroll-web-qa-tg"
+target_group_name_api      = "enroll-web-qa-api-tg"
+
+# HTTPS Configuration (disabled until SSL certificate is provisioned in us-west-1)
+enable_https        = false
+ssl_certificate_arn = ""
+
+# Health Check Configuration
+health_check_grace_period_seconds = 120
+health_check_path_frontend        = "/"
+health_check_path_api             = "/api/config"
+
+# CloudWatch Logs
+log_retention_days = 30
+
+# Application Environment Variables
+node_env         = "qa"
+vite_api_url     = "https://qa-enroll.healthy-ms.com"
+coreapi_base_url = "https://qa-api.healthy-ms.com"

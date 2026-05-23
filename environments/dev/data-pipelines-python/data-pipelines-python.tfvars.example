@@ -1,0 +1,47 @@
+aws_region = "us-east-2"
+environment = "dev"
+
+# Naming (adjust to match existing AWS resources exactly before importing)
+ecs_cluster_name  = "data-pipelines-python-dev"
+ecs_service_name  = "data-pipelines-python-service-dev"
+ecs_task_family   = "data-pipelines-python-dev"
+container_name    = "data-pipelines-python-dev"
+
+ecs_task_cpu    = "512"
+ecs_task_memory = "1024"
+container_port  = 8000
+ecs_desired_count = 1
+
+ecr_repository_name        = "data-pipelines-python"
+ecr_image_tag_mutability   = "MUTABLE"
+ecr_scan_on_push           = true
+docker_image_tag           = "latest"
+
+task_execution_role_name = "ecsTaskExecutionRole"
+task_role_name           = "ecsTaskExecutionRole" # update if different
+
+vpc_id = "vpc-00c06bd76378f5310"
+alb_subnet_ids = [
+  "subnet-08a5ce70db6a55be0",
+  "subnet-0990c97df0b8b176c",
+  "subnet-0ff07c954589048e5"
+]
+security_group_ids = []
+
+alb_name               = "data-pipelines-python-Dev-ALB"
+alb_security_group_name = "data-pipelines-python-Dev-ALB"
+target_group_name      = "data-pipelines-python-Dev"
+health_check_path                   = "/health"
+health_check_grace_period_seconds   = 120
+log_retention_days                  = 7
+
+# Extra environment variables can be appended here:
+extra_environment = [
+  { name = "CAS_ELIGIBILITY_SFTP_HOST", value = "sftp.casbenefits.com" },
+  { name = "CAS_ELIGIBILITY_SFTP_PORT", value = "22" },
+  { name = "CAS_ELIGIBILITY_SFTP_USER", value = "SVRXVEN" },
+  { name = "CAS_ELIGIBILITY_REMOTE_PATH", value = "/Seva Rx/Eligibility/Prod" },
+  { name = "CAS_ELIGIBILITY_SECRET_NAME", value = "qualexa/sftp/cas-benefits/credentials" },
+  { name = "CAS_ELIGIBILITY_DELETE_REMOTE_AFTER_SUCCESS", value = "false" },
+  { name = "CAS_ELIGIBILITY_BASE_PREFIX", value = "cas-eligibility" }
+]

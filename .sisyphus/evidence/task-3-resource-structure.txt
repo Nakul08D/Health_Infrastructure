@@ -1,0 +1,5 @@
+=== Resource structure verification ===
+Transformer count:
+2
+Lifecycle block count:
+1

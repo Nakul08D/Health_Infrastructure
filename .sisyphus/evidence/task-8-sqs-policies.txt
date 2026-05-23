@@ -1,0 +1,8 @@
+=== QA Evidence: SQS Policies ===
+sqs:SendMessage count (expect 2):
+2
+s3.amazonaws.com principals:
+      identifiers = ["s3.amazonaws.com"]
+      identifiers = ["s3.amazonaws.com"]
+terraform fmt -check result (0=pass):
+Exit code: 0

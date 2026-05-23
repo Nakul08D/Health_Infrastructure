@@ -1,0 +1,862 @@
+/* ================================================================
+ * Reveleer 837I Inbound Transformer - COMPREHENSIVE VALIDATION
+ * HIPAA 5010 Institutional Claims (005010X223A2)
+ * ================================================================
+ * 
+ * This validator includes ALL custom Reveleer business rules
+ * with the correct AWS B2B DI JSON structure.
+ * 
+ * AWS B2B DI JSON Structure:
+ * - Root: interchanges[0]
+ * - ISA fields: ISA_08_ReceiverId (with trailing spaces)
+ * - Loops: "NM1-1000B_loop", "HL-2000A_loop", etc.
+ * - Fields: NM1_09, SBR_09, etc.
+ * 
+ * CRITICAL DIFFERENCES FROM 837P:
+ * - Receiver ID: 80881 (not 80882)
+ * - Version: 005010X223A2 (not 005010X222A1)
+ * - Filing Code: MA (not MB)
+ * - Service Line: SV2 (not SV1)
+ * - CL1 Segment: Required for admission data
+ * - Present on Admission: Required for all diagnosis types
+ * - Statement Dates: Range format with validation
+ * - Facility Codes: Type, Qualifier, Frequency
+ * - HI Segments: 13 types (ABK, ABJ, APR, ABN, DR, ABF, BBR, BBQ, BI, BH, BE, BG, TC)
+ * ================================================================ */
+
+(
+  /* Import the parsed EDI JSON from AWS B2B DI */
+  $input := $;
+
+  /* ============================================================
+   * ERROR ACCUMULATION INFRASTRUCTURE
+   * ============================================================ */
+
+  /* Build detailed error context */
+  $buildContext := function($st, $loop, $segment, $position, $field) {(
+    $parts := [
+      $exists($st) ? "ST#" & $st : null,
+      $exists($loop) ? "Loop:" & $loop : null,
+      $exists($segment) ? "Seg:" & $segment : null,
+      $exists($position) ? "Pos:" & $position : null,
+      $exists($field) ? "Field:" & $field : null
+    ];
+    $join($parts[$exists($)], " | ")
+  )};
+
+  /* Collect and flatten errors - use recursive descent to find all error objects */
+  $collectErrors := function($results) {(
+    /* Use ** to recursively find all objects, then filter to those with errorCode */
+    $results.**[$type($) = "object" and $exists($.errorCode)]
+  )};
+
+  /* ============================================================
+   * VALIDATION FUNCTIONS (Return null on success | error object on failure)
+   * ============================================================ */
+
+  /* Safe trim function */
+  $safeTrim := function($value) {
+    $exists($value) and $type($value) = "string" ? $trim($value) : $value
+  };
+
+  /* Validate Reveleer Receiver ID (must be 80881 for institutional) */
+  $validateReceiverId := function($value, $context) {(
+    $trimmed := $safeTrim($value);
+    $trimmed = "80881" ? 
+      null : 
+      {
+        "errorCode": "REVELEER_RECEIVER_ID",
+        "context": $context,
+        "severity": "ERROR",
+        "expected": "80881",
+        "actual": $trimmed,
+        "message": "Receiver ID must be 80881 for 837I, found: '" & $trimmed & "'"
+      }
+  )};
+
+  /* Validate Reveleer Receiver Name (must be REVELEER) */
+  $validateReceiverName := function($value, $context) {(
+    $uppercase($value) = "REVELEER" ? 
+      null : 
+      {
+        "errorCode": "REVELEER_RECEIVER_NAME",
+        "context": $context,
+        "severity": "ERROR",
+        "expected": "REVELEER",
+        "actual": $value,
+        "message": "Receiver name must be REVELEER, found: " & $value
+      }
+  )};
+
+  /* Validate Payer Name (must be EDSCMS) */
+  $validatePayerName := function($value, $context) {(
+    $value = "EDSCMS" ? 
+      null : 
+      {
+        "errorCode": "REVELEER_PAYER_NAME",
+        "context": $context,
+        "severity": "ERROR",
+        "expected": "EDSCMS",
+        "actual": $value,
+        "message": "Payer name must be EDSCMS, found: " & $value
+      }
+  )};
+
+  /* Validate Claim Filing Indicator (must be MA for institutional) */
+  $validateClaimFiling := function($value, $context) {(
+    $value in ["MA", "12"] ? 
+      null : 
+      {
+        "errorCode": "REVELEER_CLAIM_FILING",
+        "context": $context,
+        "severity": "ERROR",
+        "expected": "MA or 12",
+        "actual": $value,
+        "message": "Claim filing indicator must be MA or 12, found: " & $value
+      }
+  )};
+
+  /* Validate EDI Version (must be 005010X223A2 for institutional) */
+  $validateVersion := function($value, $context) {(
+    $value = "005010X223A2" ? 
+      null : 
+      {
+        "errorCode": "EDI_VERSION",
+        "context": $context,
+        "severity": "ERROR",
+        "expected": "005010X223A2",
+        "actual": $value,
+        "message": "EDI version must be 005010X223A2 for 837I, found: " & $value
+      }
+  )};
+
+  /* Validate NPI (must be 10 digits) */
+  $validateNPI := function($npi, $context) {(
+    $exists($npi) ? (
+      $length($npi) = 10 and $number($npi) ? 
+        null : 
+        {
+          "errorCode": "NPI_FORMAT",
+          "context": $context,
+          "severity": "ERROR",
+          "expected": "10 digit numeric",
+          "actual": $npi,
+          "message": "Invalid NPI: " & $npi & " (must be 10 digits)"
+        }
+    ) : null  /* NPI is conditional */
+  )};
+
+  /* Validate date format CCYYMMDD */
+  $validateDate := function($date, $context) {(
+    $exists($date) ? (
+      $length($date) = 8 and $number($date) and $number($substring($date, 0, 4)) >= 1900 ? 
+        null : 
+        {
+          "errorCode": "DATE_FORMAT",
+          "context": $context,
+          "severity": "ERROR",
+          "expected": "CCYYMMDD",
+          "actual": $date,
+          "message": "Invalid date: " & $date & " (must be CCYYMMDD)"
+        }
+    ) : null  /* Date is conditional */
+  )};
+
+  /* Validate ZIP code format */
+  $validateZip := function($zip, $context) {(
+    $exists($zip) ? (
+      $length($zip) = 5 or $length($zip) = 9 or $length($zip) = 10 ? 
+        null : 
+        {
+          "errorCode": "ZIP_FORMAT",
+          "context": $context,
+          "severity": "ERROR",
+          "expected": "5, 9, or 10 characters",
+          "actual": $zip,
+          "message": "Invalid ZIP: " & $zip & " (must be 5, 9, or 10 characters)"
+        }
+    ) : null  /* ZIP is conditional */
+  )};
+
+  /* Validate monetary amount */
+  $validateAmount := function($amount, $context, $allowNegative) {(
+    $exists($amount) ? (
+      $parsed := $number($amount);
+      $type($parsed) = "number" and ($allowNegative or $parsed >= 0) ? 
+        null : 
+        {
+          "errorCode": "AMOUNT_FORMAT",
+          "context": $context,
+          "severity": "ERROR",
+          "expected": $allowNegative ? "numeric (negative allowed)" : "numeric (non-negative)",
+          "actual": $amount,
+          "message": "Invalid amount: " & $amount
+        }
+    ) : null  /* Amount is conditional */
+  )};
+
+  /* Validate gender code */
+  $validateGender := function($gender, $context) {(
+    $exists($gender) ? (
+      $gender in ["M", "F", "U"] ? 
+        null : 
+        {
+          "errorCode": "INVALID_GENDER",
+          "context": $context,
+          "severity": "ERROR",
+          "expected": "M, F, or U",
+          "actual": $gender,
+          "message": "Invalid gender code: " & $gender
+        }
+    ) : null  /* Gender is conditional */
+  )};
+
+  /* Validate state code */
+  $validateStateCode := function($state, $context) {(
+    $exists($state) ? (
+      $state in ["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "AS", "GU", "MP", "PR", "VI"] ? 
+        null : 
+        {
+          "errorCode": "INVALID_STATE",
+          "context": $context,
+          "severity": "ERROR",
+          "expected": "valid US state/territory code",
+          "actual": $state,
+          "message": "Invalid state code: " & $state
+        }
+    ) : null  /* State is conditional */
+  )};
+
+  /* Validate entity type qualifier */
+  $validateEntityType := function($entityType, $entityCode, $context) {(
+    $exists($entityType) and $exists($entityCode) ? (
+      ($entityCode in ["85", "82", "77", "71", "72", "ZZ", "DN"] and $entityType in ["1", "2"]) or
+      ($entityCode in ["IL"] and $entityType = "1") or
+      ($entityCode in ["40", "41", "87", "PR"] and $entityType = "2") ? 
+        null : 
+        {
+          "errorCode": "ENTITY_TYPE_MISMATCH",
+          "context": $context,
+          "severity": "ERROR",
+          "expected": "valid entity type for code " & $entityCode,
+          "actual": $entityType,
+          "message": "Invalid entity type " & $entityType & " for entity code " & $entityCode
+        }
+    ) : null  /* Entity type validation is conditional */
+  )};
+
+  /* Validate paid amount not exceeding charged amount */
+  $validatePaidAmount := function($charged, $paid, $lineNumber) {(
+    $exists($charged) and $exists($paid) ? (
+      $number($paid) <= $number($charged) ? 
+        null : 
+        {
+          "errorCode": "PAID_EXCEEDS_CHARGED",
+          "context": "Line " & $lineNumber,
+          "severity": "WARNING",
+          "expected": "paid <= charged",
+          "actual": "paid=" & $paid & ", charged=" & $charged,
+          "message": "Paid amount (" & $paid & ") exceeds charged amount (" & $charged & ")"
+        }
+    ) : null  /* Conditional validation */
+  )};
+
+  /* Validate CAS adjustment reason codes */
+  $validateCASCode := function($groupCode, $context) {(
+    $exists($groupCode) ? (
+      $groupCode in ["CO", "CR", "OA", "PI", "PR"] ? 
+        null : 
+        {
+          "errorCode": "INVALID_CAS_GROUP",
+          "context": $context,
+          "severity": "ERROR",
+          "expected": "CO, CR, OA, PI, or PR",
+          "actual": $groupCode,
+          "message": "Invalid CAS group code: " & $groupCode
+        }
+    ) : null  /* CAS is conditional */
+  )};
+
+  /* Validate line charge minimum (non-negative) */
+  $validateMinimumCharge := function($charge, $lineNumber) {(
+    $exists($charge) ? (
+      $number($charge) >= 0 ? 
+        null : 
+        {
+          "errorCode": "MINIMUM_CHARGE",
+          "context": "Line " & $lineNumber,
+          "severity": "ERROR",
+          "expected": "charge >= 0",
+          "actual": $charge,
+          "message": "Charge cannot be negative, found: " & $charge
+        }
+    ) : null  /* Charge validation is conditional */
+  )};
+
+  /* Validate address is not a PO Box */
+  $validateNoPOBox := function($address, $context) {(
+    $exists($address) ? (
+      $upper := $uppercase($address);
+      $contains($upper, "P O BOX") or 
+      $contains($upper, "P.O.BOX") or 
+      $contains($upper, "PO BOX") or 
+      $contains($upper, "P.O. BOX") or 
+      $contains($upper, "POBOX") or 
+      $contains($upper, "P O  BOX") or
+      $contains($upper, "P. O. BOX") or
+      $match($upper, /^P\.?\s*O\.?\s*BOX/i) ?
+        {
+          "errorCode": "PO_BOX_NOT_ALLOWED",
+          "context": $context,
+          "severity": "ERROR",
+          "expected": "physical address",
+          "actual": $address,
+          "message": "PO Box addresses not allowed: " & $address
+        } :
+        null
+    ) : null  /* Address validation is conditional */
+  )};
+
+  /* ============================================================
+   * INSTITUTIONAL-SPECIFIC VALIDATION FUNCTIONS
+   * ============================================================ */
+
+  /* Validate Facility Type Code (2 digits) */
+  $validateFacilityTypeCode := function($code, $location) {(
+    $exists($code) ? (
+      $length($code) = 2 and $number($code) >= 0 ? 
+        null : 
+        {
+          "errorCode": "FACILITY_TYPE",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "2 digit numeric",
+          "actual": $code,
+          "message": "Facility Type Code must be 2 digits, found: " & $code
+        }
+    ) : null
+  )};
+
+  /* Validate Facility Code Qualifier (must be 'A') */
+  $validateFacilityCodeQualifier := function($qualifier, $location) {(
+    $exists($qualifier) ? (
+      $qualifier = "A" ? 
+        null : 
+        {
+          "errorCode": "FACILITY_QUALIFIER",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "A",
+          "actual": $qualifier,
+          "message": "Facility Code Qualifier must be 'A', found: " & $qualifier
+        }
+    ) : null
+  )};
+
+  /* Validate Claim Frequency Code */
+  $validateClaimFrequencyCode := function($code, $location) {(
+    $exists($code) ? (
+      $code in ["1", "2", "3", "4", "7", "8", "9"] ? 
+        null : 
+        {
+          "errorCode": "CLAIM_FREQUENCY",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "1, 2, 3, 4, 7, 8, or 9",
+          "actual": $code,
+          "message": "Claim Frequency Code must be 1, 2, 3, 4, 7, 8, or 9, found: " & $code
+        }
+    ) : null
+  )};
+
+  /* Validate CL1 Admission Priority */
+  $validateAdmissionPriority := function($code, $location) {(
+    $exists($code) ? (
+      $code in ["1", "2", "3", "4", "5", "9"] ? 
+        null : 
+        {
+          "errorCode": "ADMISSION_PRIORITY",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "1, 2, 3, 4, 5, or 9",
+          "actual": $code,
+          "message": "Admission Priority must be 1, 2, 3, 4, 5, or 9, found: " & $code
+        }
+    ) : null
+  )};
+
+  /* Validate CL1 Point of Origin */
+  $validatePointOfOrigin := function($code, $location) {(
+    $exists($code) ? (
+      $code in ["1", "2", "4", "5", "6", "8", "9", "D", "E", "F"] ? 
+        null : 
+        {
+          "errorCode": "POINT_OF_ORIGIN",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "1, 2, 4, 5, 6, 8, 9, D, E, or F",
+          "actual": $code,
+          "message": "Point of Origin must be 1, 2, 4, 5, 6, 8, 9, D, E, or F, found: " & $code
+        }
+    ) : null
+  )};
+
+  /* Validate CL1 Patient Status Code */
+  $validatePatientStatusCode := function($code, $location) {(
+    $exists($code) ? (
+      $num := $number($code);
+      $num >= 1 and $num <= 95 ? 
+        null : 
+        {
+          "errorCode": "PATIENT_STATUS",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "01-95",
+          "actual": $code,
+          "message": "Patient Status must be 01-95, found: " & $code
+        }
+    ) : null
+  )};
+
+  /* Validate HI Present on Admission indicator */
+  $validatePresentOnAdmission := function($indicator, $location) {(
+    $exists($indicator) ? (
+      $indicator in ["N", "U", "W", "Y"] ? 
+        null : 
+        {
+          "errorCode": "PRESENT_ON_ADMISSION",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "N, U, W, or Y",
+          "actual": $indicator,
+          "message": "Present on Admission must be N, U, W, or Y, found: " & $indicator
+        }
+    ) : null
+  )};
+
+  /* Validate HI diagnosis qualifiers */
+  $validateHIDiagnosisQualifier := function($qualifier, $location, $validQualifiers) {(
+    $exists($qualifier) ? (
+      $qualifier in $validQualifiers ? 
+        null : 
+        {
+          "errorCode": "HI_QUALIFIER",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "one of: " & $join($validQualifiers, ", "),
+          "actual": $qualifier,
+          "message": "Invalid HI qualifier: " & $qualifier
+        }
+    ) : null
+  )};
+
+  /* Validate SV2 revenue code (4 characters) */
+  $validateRevenueCode := function($code, $location) {(
+    $exists($code) ? (
+      $length($code) = 4 ? 
+        null : 
+        {
+          "errorCode": "REVENUE_CODE",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "4 characters",
+          "actual": $code,
+          "message": "Revenue code must be exactly 4 characters, found: " & $code
+        }
+    ) : null
+  )};
+
+  /* Validate SV2 qualifier */
+  $validateSV2Qualifier := function($qualifier, $location) {(
+    $exists($qualifier) ? (
+      $qualifier in ["ER", "HC", "HP", "IV", "WK"] ? 
+        null : 
+        {
+          "errorCode": "SV2_QUALIFIER",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "ER, HC, HP, IV, or WK",
+          "actual": $qualifier,
+          "message": "SV2 Qualifier must be ER, HC, HP, IV, or WK, found: " & $qualifier
+        }
+    ) : null
+  )};
+
+  /* Validate Unit of Measurement */
+  $validateUnitMeasurement := function($unit, $location) {(
+    $exists($unit) ? (
+      $unit in ["DA", "UN"] ? 
+        null : 
+        {
+          "errorCode": "UNIT_MEASUREMENT",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "DA or UN",
+          "actual": $unit,
+          "message": "Unit of Measurement must be DA or UN, found: " & $unit
+        }
+    ) : null
+  )};
+
+  /* Additional CLM Segment Validations */
+  $validateProviderAcceptAssignment := function($code, $location) {(
+    $exists($code) ? (
+      $code in ["A", "B", "C"] ? 
+        null : 
+        {
+          "errorCode": "PROVIDER_ACCEPT",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "A, B, or C",
+          "actual": $code,
+          "message": "Provider Accept Assignment must be A, B, or C, found: " & $code
+        }
+    ) : null
+  )};
+
+  $validateYesNoCondition := function($code, $location) {(
+    $exists($code) ? (
+      $code in ["N", "W", "Y"] ? 
+        null : 
+        {
+          "errorCode": "YES_NO_CONDITION",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "N, W, or Y",
+          "actual": $code,
+          "message": "Yes/No Condition must be N, W, or Y, found: " & $code
+        }
+    ) : null
+  )};
+
+  $validateReleaseOfInformation := function($code, $location) {(
+    $exists($code) ? (
+      $code in ["I", "Y"] ? 
+        null : 
+        {
+          "errorCode": "RELEASE_INFO",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "I or Y",
+          "actual": $code,
+          "message": "Release of Information must be I or Y, found: " & $code
+        }
+    ) : null
+  )};
+
+  $validateDelayReasonCode := function($code, $location) {(
+    $exists($code) ? (
+      $number($code) and $number($code) >= 1 and $number($code) <= 15 ? 
+        null : 
+        {
+          "errorCode": "DELAY_REASON",
+          "context": $location,
+          "severity": "ERROR",
+          "expected": "1-15",
+          "actual": $code,
+          "message": "Delay Reason Code must be 1-15, found: " & $code
+        }
+    ) : null
+  )};
+
+  $validateStatementDateRange := function($fromDate, $toDate, $location) {(
+    $fromDate <= $toDate ? 
+      null : 
+      {
+        "errorCode": "DATE_RANGE",
+        "context": $location,
+        "severity": "ERROR",
+        "expected": "from date <= to date",
+        "actual": "from: " & $fromDate & ", to: " & $toDate,
+        "message": "From date must be <= To date, found: " & $fromDate & " to " & $toDate
+      }
+  )};
+
+  /* ============================================================
+   * UNIFIED ERROR COLLECTION (Functional Approach)
+   * ============================================================ */
+
+  $interchanges := $input.interchanges;
+
+  /* Collect ALL validation results in nested structure */
+  $allValidationResults := $exists($interchanges) and $count($interchanges) > 0 ? (
+    $interchanges.{
+      "isaErrors": [
+        $exists(ISA_08_ReceiverId) ? $validateReceiverId(ISA_08_ReceiverId, "Seg:ISA | Field:ISA08") : {"errorCode": "MISSING_ISA08", "context": "ISA08", "severity": "ERROR", "expected": "ISA08 field", "actual": "missing", "message": "ISA_08_ReceiverId field is required"},
+        ISA_11_RepetitionSeparator = "^" ? null : {"errorCode": "ISA11_DELIMITER", "context": "ISA11", "severity": "ERROR", "expected": "^", "actual": ISA_11_RepetitionSeparator, "message": "ISA11 must be '^'"},
+        ISA_12_Version in ["00501", "501"] ? null : {"errorCode": "ISA_VERSION", "context": "ISA12", "severity": "ERROR", "expected": "00501 or 501", "actual": ISA_12_Version, "message": "ISA12 must be 00501 or 501"}
+      ],
+      "groupErrors": functional_groups.{
+        "gsErrors": [
+          $exists(GS_03_ApplicationReceiverCode) ? $validateReceiverId(GS_03_ApplicationReceiverCode, "Seg:GS | Field:GS03") : {"errorCode": "MISSING_GS03", "context": "GS03", "severity": "ERROR", "expected": "GS03 field", "actual": "missing", "message": "GS_03_ApplicationReceiverCode field is required"},
+          $validateVersion(GS_08_Version, "Seg:GS | Field:GS08"),
+          GS_01_FunctionalIdentifierCode = "HC" ? null : {"errorCode": "GS_IDENTIFIER", "context": "GS01", "severity": "ERROR", "expected": "HC", "actual": GS_01_FunctionalIdentifierCode, "message": "GS01 must be HC"}
+        ],
+        "transactionErrors": transactions.((
+          $stNumber := $exists(ST_02_TransactionSetControlNumber) ? ST_02_TransactionSetControlNumber : "unknown";
+          
+          {
+            "stErrors": [
+              ST_01_TransactionSetIdentifierCode = "837" ? null : {"errorCode": "TRANSACTION_TYPE", "context": "ST#" & $stNumber & " | Seg:ST | Field:ST01", "severity": "ERROR", "expected": "837", "actual": ST_01_TransactionSetIdentifierCode, "message": "ST01 must be 837"},
+              $validateVersion(ST_03_ImplementationConventionReference, $buildContext($stNumber, null, "ST", null, "ST03"))
+            ],
+            "segmentErrors": [$exists(segments) and $count(segments) > 0 ? (
+              $bht := segments[BHT_01][0];
+              $loop1000A := segments[$keys($) = "NM1-1000A_loop"][0]."NM1-1000A_loop";
+              $loop1000B := segments[$keys($) = "NM1-1000B_loop"][0]."NM1-1000B_loop";
+              $loop2000A := segments[$keys($) = "HL-2000A_loop"][0]."HL-2000A_loop";
+              
+              [
+                /* BHT Segment */
+                $exists($bht) ? [
+                  $bht.BHT_01 = "0019" ? null : {"errorCode": "BHT_STRUCTURE", "context": "BHT01", "severity": "ERROR", "expected": "0019", "actual": $bht.BHT_01, "message": "BHT01 must be 0019"},
+                  $bht.BHT_02 in ["00", "18"] ? null : {"errorCode": "BHT_PURPOSE", "context": "BHT02", "severity": "ERROR", "expected": "00 or 18", "actual": $bht.BHT_02, "message": "BHT02 must be 00 or 18"},
+                  $bht.BHT_06 in ["CH", "RP"] ? null : {"errorCode": "BHT_TYPE", "context": "BHT06", "severity": "ERROR", "expected": "CH or RP", "actual": $bht.BHT_06, "message": "BHT06 must be CH or RP"}
+                ] : {"errorCode": "MISSING_BHT", "context": "BHT", "severity": "ERROR", "expected": "BHT segment", "actual": "missing", "message": "BHT segment required"},
+
+                /* Loop 1000A */
+                $exists($loop1000A) and $count($loop1000A) > 0 ? (
+                  $nm1 := $loop1000A[NM1_01][0];
+                  $exists($nm1) ? [
+                    $nm1.NM1_01 = "41" ? null : {"errorCode": "SUBMITTER_ENTITY", "context": "1000A NM101", "severity": "ERROR", "expected": "41", "actual": $nm1.NM1_01, "message": "1000A NM101 must be 41"},
+                    $validateEntityType($nm1.NM1_02, $nm1.NM1_01, "1000A"),
+                    $nm1.NM1_08 = "46" ? null : {"errorCode": "SUBMITTER_ID_QUALIFIER", "context": "1000A NM108", "severity": "ERROR", "expected": "46", "actual": $nm1.NM1_08, "message": "1000A NM108 must be 46"}
+                  ] : []
+                ) : [],
+
+                /* Loop 1000B */
+                $exists($loop1000B) and $count($loop1000B) > 0 ? (
+                  $nm1 := $loop1000B[NM1_01][0];
+                  $exists($nm1) ? [
+                    $nm1.NM1_01 = "40" ? null : {"errorCode": "RECEIVER_ENTITY", "context": "1000B NM101", "severity": "ERROR", "expected": "40", "actual": $nm1.NM1_01, "message": "1000B NM101 must be 40"},
+                    $validateEntityType($nm1.NM1_02, $nm1.NM1_01, "1000B"),
+                    $validateReceiverName($nm1.NM1_03, $buildContext($stNumber, "1000B", "NM1", null, "NM103")),
+                    $nm1.NM1_08 = "46" ? null : {"errorCode": "RECEIVER_ID_QUALIFIER", "context": $buildContext($stNumber, "1000B", "NM1", null, "NM108"), "severity": "ERROR", "expected": "46", "actual": $nm1.NM1_08, "message": "NM108 must be 46"},
+                    $validateReceiverId($nm1.NM1_09, $buildContext($stNumber, "1000B", "NM1", null, "NM109"))
+                  ] : [{"errorCode": "MISSING_1000B_NM1", "context": "1000B", "severity": "ERROR", "expected": "NM1 segment", "actual": "missing", "message": "1000B NM1 required"}]
+                ) : [{"errorCode": "MISSING_1000B", "context": "1000B", "severity": "ERROR", "expected": "1000B loop", "actual": "missing", "message": "1000B loop required"}],
+
+                /* Loop 2000A and nested */
+                $exists($loop2000A) and $count($loop2000A) > 0 ? (
+                  $hl := $loop2000A[HL_01][0];
+                  $loop2010AA := $loop2000A[$keys($) = "NM1-2010AA_loop"][0]."NM1-2010AA_loop";
+                  $loop2000B := $loop2000A[$keys($) = "HL-2000B_loop"][0]."HL-2000B_loop";
+                  
+                  [
+                    /* 2000A HL */
+                    $exists($hl) ? [
+                      $hl.HL_03 = "20" ? null : {"errorCode": "HL_LEVEL", "context": "2000A HL03", "severity": "ERROR", "expected": "20", "actual": $hl.HL_03, "message": "2000A HL03 must be 20"},
+                      $hl.HL_04 = "1" ? null : {"errorCode": "HL_CHILDREN", "context": "2000A HL04", "severity": "ERROR", "expected": "1", "actual": $hl.HL_04, "message": "2000A HL04 must be 1"}
+                    ] : [{"errorCode": "MISSING_2000A_HL", "context": "2000A", "severity": "ERROR", "expected": "HL segment", "actual": "missing", "message": "2000A HL required"}],
+
+                    /* Loop 2010AA */
+                    $exists($loop2010AA) and $count($loop2010AA) > 0 ? (
+                      $nm1 := $loop2010AA[NM1_01][0];
+                      $n3 := $loop2010AA[N3_01][0];
+                      $n4 := $loop2010AA[N4_01][0];
+                      $exists($nm1) ? [
+                        $nm1.NM1_01 = "85" ? null : {"errorCode": "BILLING_PROVIDER_ENTITY", "context": "2010AA NM101", "severity": "ERROR", "expected": "85", "actual": $nm1.NM1_01, "message": "2010AA NM101 must be 85"},
+                        $validateEntityType($nm1.NM1_02, $nm1.NM1_01, "2010AA"),
+                        $validateNPI($nm1.NM1_09, "2010AA NM109"),
+                        $exists($n3) ? $validateNoPOBox($n3.N3_01, "2010AA N3_01") : null,
+                        $exists($n4) ? $validateStateCode($n4.N4_02, "2010AA N4_02") : null,
+                        $exists($n4) ? $validateZip($n4.N4_03, "2010AA N4_03") : null
+                      ] : []
+                    ) : [],
+
+                    /* Loop 2000B and nested */
+                    $exists($loop2000B) and $count($loop2000B) > 0 ? (
+                      $sbr := $loop2000B[SBR_01][0];
+                      $loop2010BA := $loop2000B[$keys($) = "NM1-2010BA_loop"][0]."NM1-2010BA_loop";
+                      $loop2010BB := $loop2000B[$keys($) = "NM1-2010BB_loop"][0]."NM1-2010BB_loop";
+                      $loop2300 := $loop2000B[$keys($) = "CLM-2300_loop"][0]."CLM-2300_loop";
+                      
+                      [
+                        /* SBR */
+                        $exists($sbr) ? $validateClaimFiling($sbr.SBR_09, $buildContext($stNumber, "2000B", "SBR", null, "SBR09")) : null,
+
+                        /* Loop 2010BA */
+                        $exists($loop2010BA) and $count($loop2010BA) > 0 ? (
+                          $nm1 := $loop2010BA[NM1_01][0];
+                          $n4 := $loop2010BA[N4_01][0];
+                          $dmg := $loop2010BA[DMG_01][0];
+                          $exists($nm1) ? [
+                            $nm1.NM1_01 = "IL" ? null : {"errorCode": "SUBSCRIBER_ENTITY", "context": "2010BA NM101", "severity": "ERROR", "expected": "IL", "actual": $nm1.NM1_01, "message": "2010BA NM101 must be IL"},
+                            $validateEntityType($nm1.NM1_02, $nm1.NM1_01, "2010BA"),
+                            $exists($n4) ? $validateStateCode($n4.N4_02, "2010BA N4_02") : null,
+                            $exists($n4) ? $validateZip($n4.N4_03, "2010BA N4_03") : null,
+                            $exists($dmg) ? $validateDate($dmg.DMG_02, "2010BA DMG_02") : null,
+                            $exists($dmg) ? $validateGender($dmg.DMG_03, "2010BA DMG_03") : null
+                          ] : []
+                        ) : [],
+
+                        /* Loop 2010BB */
+                        $exists($loop2010BB) and $count($loop2010BB) > 0 ? (
+                          $nm1 := $loop2010BB[NM1_01][0];
+                          $n4 := $loop2010BB[N4_01][0];
+                          $exists($nm1) ? [
+                            $nm1.NM1_01 = "PR" ? null : {"errorCode": "PAYER_ENTITY", "context": "2010BB NM101", "severity": "ERROR", "expected": "PR", "actual": $nm1.NM1_01, "message": "2010BB NM101 must be PR"},
+                            $validateEntityType($nm1.NM1_02, $nm1.NM1_01, $buildContext($stNumber, "2010BB", "NM1", null, "NM102")),
+                            $validatePayerName($nm1.NM1_03, $buildContext($stNumber, "2010BB", "NM1", null, "NM103")),
+                            $validateReceiverId($nm1.NM1_09, $buildContext($stNumber, "2010BB", "NM1", null, "NM109")),
+                            $exists($n4) ? $validateStateCode($n4.N4_02, "2010BB N4_02") : null,
+                            $exists($n4) ? $validateZip($n4.N4_03, "2010BB N4_03") : null
+                          ] : []
+                        ) : [],
+
+                        /* Loop 2300 and nested (institutional-specific) */
+                        $exists($loop2300) and $count($loop2300) > 0 ? (
+                          $clm := $loop2300[CLM_01][0];
+                          $cl1 := $loop2300[CL1_01][0];
+                          $dtpSegments := $loop2300[DTP_01];
+                          $hiSegments := $loop2300[HI_01];
+                          $loop2310A := $loop2300[$keys($) = "NM1-2310A_loop"][0]."NM1-2310A_loop";
+                          $loop2310B := $loop2300[$keys($) = "NM1-2310B_loop"][0]."NM1-2310B_loop";
+                          $loop2310D := $loop2300[$keys($) = "NM1-2310D_loop"][0]."NM1-2310D_loop";
+                          $loop2310E := $loop2300[$keys($) = "NM1-2310E_loop"][0]."NM1-2310E_loop";
+                          $loop2400 := $loop2300[$keys($) = "LX-2400_loop"]."LX-2400_loop";
+                          
+                          [
+                            /* CLM validations */
+                            $exists($clm) ? [
+                              $validateAmount($clm.CLM_02, $buildContext($stNumber, "2300", "CLM", null, "CLM02"), true),
+                              $exists($clm.CLM_05) ? $validateFacilityTypeCode($clm.CLM_05.CLM_05_01, "CLM05_01") : null,
+                              $exists($clm.CLM_05) ? $validateFacilityCodeQualifier($clm.CLM_05.CLM_05_02, "CLM05_02") : null,
+                              $exists($clm.CLM_05) ? $validateClaimFrequencyCode($clm.CLM_05.CLM_05_03, "CLM05_03") : null,
+                              $exists($clm.CLM_07) ? $validateProviderAcceptAssignment($clm.CLM_07, "CLM07") : null,
+                              $exists($clm.CLM_08) ? $validateYesNoCondition($clm.CLM_08, "CLM08") : null,
+                              $exists($clm.CLM_09) ? $validateReleaseOfInformation($clm.CLM_09, "CLM09") : null,
+                              $exists($clm.CLM_20) ? $validateDelayReasonCode($clm.CLM_20, "CLM20") : null
+                            ] : [],
+
+                            /* CL1 - Institutional claim codes */
+                            $exists($cl1) ? [
+                              $validateAdmissionPriority($cl1.CL1_01, "CL1_01"),
+                              $validatePointOfOrigin($cl1.CL1_02, "CL1_02"),
+                              $validatePatientStatusCode($cl1.CL1_03, "CL1_03")
+                            ] : [],
+
+                            /* DTP - Statement/Admission/Discharge dates */
+                            $exists($dtpSegments) and $count($dtpSegments) > 0 ? $dtpSegments.[
+                              DTP_01 = "434" ? (
+                                DTP_02 = "RD8" ? [
+                                  $validateDate($substring(DTP_03, 0, 8), "DTP 434 From Date"),
+                                  $validateDate($substring(DTP_03, 9, 8), "DTP 434 To Date"),
+                                  $validateStatementDateRange($substring(DTP_03, 0, 8), $substring(DTP_03, 9, 8), "DTP 434")
+                                ] : {"errorCode": "DTP_FORMAT", "context": "DTP 434", "severity": "ERROR", "expected": "RD8", "actual": DTP_02, "message": "Statement Dates must use RD8 format"}
+                              ) : DTP_01 = "435" ? (
+                                DTP_02 in ["D8", "DT"] ? $validateDate($substring(DTP_03, 0, 8), "DTP 435 Admission Date") : DTP_02 = "TM" ? null : {"errorCode": "DTP_FORMAT", "context": "DTP 435", "severity": "ERROR", "expected": "D8, DT, or TM", "actual": DTP_02, "message": "Admission Date format invalid"}
+                              ) : DTP_01 = "096" ? (
+                                DTP_02 in ["D8", "DT"] ? $validateDate($substring(DTP_03, 0, 8), "DTP 096 Discharge Date") : DTP_02 = "TM" ? null : {"errorCode": "DTP_FORMAT", "context": "DTP 096", "severity": "ERROR", "expected": "D8, DT, or TM", "actual": DTP_02, "message": "Discharge format invalid"}
+                              ) : null
+                            ] : [],
+
+                            /* HI - Health information with POA */
+                            $exists($hiSegments) and $count($hiSegments) > 0 ? $hiSegments.((
+                              $qualifier := $exists(HI_01) and $exists(HI_01.HI_01_01) ? HI_01.HI_01_01 : "";
+                              $qualifier in ["ABK", "BK", "ABJ", "BJ", "APR", "PR", "ABN", "BN", "ABF", "BF"] ? 
+                                $validatePresentOnAdmission(HI_01.HI_01_09, "HI " & $qualifier & " POA") :
+                              $qualifier in ["BBR", "BR", "CAH", "BBQ", "BQ"] ? 
+                                $validateDate(HI_01.HI_01_04, "HI " & $qualifier & " Procedure Date") : 
+                              null
+                            )) : [],
+
+                            /* Provider loops 2310A-E */
+                            $exists($loop2310A) ? ($nm1 := $loop2310A[NM1_01][0]; $exists($nm1) ? $validateNPI($nm1.NM1_09, "2310A NM109") : null) : null,
+                            $exists($loop2310B) ? ($nm1 := $loop2310B[NM1_01][0]; $exists($nm1) ? $validateNPI($nm1.NM1_09, "2310B NM109") : null) : null,
+                            $exists($loop2310D) ? ($nm1 := $loop2310D[NM1_01][0]; $exists($nm1) ? $validateNPI($nm1.NM1_09, "2310D NM109") : null) : null,
+                            $exists($loop2310E) ? (
+                              $nm1 := $loop2310E[NM1_01][0];
+                              $n3 := $loop2310E[N3_01][0];
+                              $n4 := $loop2310E[N4_01][0];
+                              $exists($nm1) ? [
+                                $validateNPI($nm1.NM1_09, "2310E NM109"),
+                                $exists($n3) ? $validateNoPOBox($n3.N3_01, "2310E N3_01") : null,
+                                $exists($n4) ? $validateStateCode($n4.N4_02, "2310E N4_02") : null,
+                                $exists($n4) ? $validateZip($n4.N4_03, "2310E N4_03") : null
+                              ] : []
+                            ) : [],
+
+                            /* Loop 2400 - Service lines (institutional SV2) */
+                            $exists($loop2400) and $count($loop2400) > 0 ? $loop2400.((
+                              $lx := $[LX_01][0];
+                              $sv2 := $[SV2_01][0];
+                              $dtp := $[DTP_01][0];
+                              $loop2430 := $[$keys($) = "SVD-2430_loop"]."SVD-2430_loop";
+                              $lineNumber := $exists($lx) ? $lx.LX_01 : "unknown";
+                              
+                              [
+                                /* SV2 validations */
+                                $exists($sv2) ? [
+                                  $validateRevenueCode($sv2.SV2_01, "SV201 Line " & $lineNumber),
+                                  $exists($sv2.SV2_02) ? $validateSV2Qualifier($sv2.SV2_02.SV2_02_01, "SV202_01 Line " & $lineNumber) : null,
+                                  $validateAmount($sv2.SV2_03, $buildContext($stNumber, "2400", "SV2", $lineNumber, "SV203"), true),
+                                  $validateUnitMeasurement($sv2.SV2_04, "SV204 Line " & $lineNumber)
+                                ] : [],
+
+                                /* DTP validations */
+                                $exists($dtp) ? (
+                                  $dtp.DTP_02 in ["D8", "DT"] ? $validateDate($substring($dtp.DTP_03, 0, 8), "DTP03 Line " & $lineNumber) :
+                                  $dtp.DTP_02 = "TM" ? null :
+                                  $dtp.DTP_02 = "RD8" ? [
+                                    $validateDate($substring($dtp.DTP_03, 0, 8), "DTP03 Line " & $lineNumber & " From"),
+                                    $validateDate($substring($dtp.DTP_03, 9, 8), "DTP03 Line " & $lineNumber & " To")
+                                  ] : null
+                                ) : null,
+
+                                /* Loop 2430 - Adjudication */
+                                $exists($loop2430) and $count($loop2430) > 0 ? $loop2430.((
+                                  $svd := $[SVD_01][0];
+                                  $cas := $[CAS_01];
+                                  
+                                  [
+                                    $exists($svd) ? $validateAmount($svd.SVD_02, $buildContext($stNumber, "2430", "SVD", $lineNumber, "SVD02"), true) : null,
+                                    $exists($cas) and $count($cas) > 0 ? $cas.[
+                                      $validateCASCode(CAS_01, $buildContext($stNumber, "2430", "CAS", $lineNumber, "CAS01")),
+                                      $validateAmount(CAS_03, $buildContext($stNumber, "2430", "CAS", $lineNumber, "CAS03"), true)
+                                    ] : []
+                                  ]
+                                )) : []
+                              ]
+                            )) : []
+                          ]
+                        ) : []
+                      ]
+                    ) : [{"errorCode": "MISSING_2000B", "context": "2000B", "severity": "ERROR", "expected": "2000B loop", "actual": "missing", "message": "2000B loop required"}]
+                  ]
+                ) : [{"errorCode": "MISSING_2000A", "context": "2000A", "severity": "ERROR", "expected": "2000A loop", "actual": "missing", "message": "2000A loop required"}]
+              ]
+            ) : [{"errorCode": "MISSING_SEGMENTS", "context": "Transaction", "severity": "ERROR", "expected": "segments", "actual": "missing", "message": "Segments required"}]]
+          }
+        ))
+      }
+    }
+  ) : [{"errorCode": "MISSING_INTERCHANGES", "context": "Root", "severity": "ERROR", "expected": "interchanges", "actual": "missing", "message": "Interchanges required"}];
+
+  /* Flatten and filter all errors */
+  $allErrors := $collectErrors($allValidationResults);
+
+  /* Group errors by type for summary */
+  $errorSummary := $allErrors{
+    errorCode: $count($[errorCode = $$.errorCode])
+  };
+
+  /* Output: Include validation results in JSON for downstream processing */
+  /* If errors exist, include them in output for Lambda to process */
+  /* If no errors, return clean input */
+  $count($allErrors) > 0 ? 
+    {
+      "_validationStatus": "FAILED",
+      "_errorCount": $count($allErrors),
+      "_errorSummary": $errorSummary,
+      "_errors": $allErrors,
+      "_claimType": "837I",
+      "data": $input
+    } :
+    {
+      "_validationStatus": "PASSED",
+      "_errorCount": 0,
+      "_claimType": "837I",
+      "data": $input
+    }
+)

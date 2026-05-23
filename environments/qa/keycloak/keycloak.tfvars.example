@@ -1,0 +1,56 @@
+# Keycloak QA Environment Variables
+# Copy this file to keycloak.tfvars and fill in the values
+
+# AWS Configuration
+aws_region     = "us-west-1"
+environment    = "qa"
+aws_account_id = "529088256236"
+aws_profile    = "default"
+
+# VPC Configuration
+vpc_id = "vpc-09cd8663c2b84b41f"
+availability_zones = [
+  "us-west-1a",
+  "us-west-1b"
+]
+
+# Load Balancer Subnets (PUBLIC subnets required for internet-facing ALB)
+alb_subnet_ids = [
+  "subnet-0d4f0431f35096e15", # us-west-1a public subnet (192.168.1.0/24)
+  "subnet-083dea3ee5ba5d539"  # us-west-1b public subnet (192.168.2.0/24)
+]
+
+# SSL Certificate (leave empty for HTTP-only, not recommended for production)
+# Provision an ACM certificate in us-west-1 and add the ARN here
+acm_certificate_arn = ""
+
+# RDS Configuration
+db_name                  = "keycloak"
+db_username              = "keycloak_admin"
+db_password              = "CHANGE_ME_SecurePassword123!"  # Must meet complexity requirements
+db_engine_version        = "16.1"
+db_instance_class        = "db.t3.micro"
+db_allocated_storage     = 20
+db_iops                  = null  # Use default baseline for gp3
+db_multi_az              = false
+db_backup_retention_days = 7
+
+# Keycloak Configuration
+keycloak_image          = "quay.io/keycloak/keycloak:24.0.1"
+keycloak_hostname       = "keymaster-qa.qualexahealthcare.com"
+keycloak_admin_user     = "admin"
+keycloak_admin_password = "CHANGE_ME_AdminPassword123!"  # Must meet complexity requirements
+
+# ECS Configuration
+ecs_cpu              = 512
+ecs_memory           = 1024
+ecs_desired_count    = 2
+ecs_assign_public_ip = true
+ecs_max_capacity     = 4
+
+# Auto Scaling Configuration
+autoscaling_cpu_threshold    = 70.0
+autoscaling_memory_threshold = 80.0
+
+# Logging Configuration
+log_retention_days = 30

@@ -1,0 +1,39 @@
+# Auto normalize line endings to LF
+* text=auto
+
+# Shell scripts - always LF
+*.sh text eol=lf
+*.bash text eol=lf
+
+# Terraform files - always LF
+*.tf text eol=lf
+*.tfvars text eol=lf
+*.tfvars.example text eol=lf
+
+# Markdown - always LF
+*.md text eol=lf
+
+# JSON - always LF
+*.json text eol=lf
+
+# YAML - always LF
+*.yaml text eol=lf
+*.yml text eol=lf
+
+# Python - always LF
+*.py text eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.mov binary
+*.mp4 binary
+*.mp3 binary
+*.gz binary
+*.zip binary
+*.7z binary
+*.ttf binary
+*.otf binary

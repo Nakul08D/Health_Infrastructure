@@ -1,0 +1,12 @@
+=== Scenario: Resource structure matches dev ===
+
+1. awscc_b2bi_transformer resource blocks:
+3
+   Assert: count is 3 -> PASS
+
+2. lifecycle blocks:
+3
+   Assert: count is 3 -> PASS
+
+3. aws_cloudformation_stack check:
+   (no matches) -> PASS

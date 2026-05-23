@@ -1,0 +1,71 @@
+# AWS Configuration
+aws_region  = "us-east-1"
+environment = "prod"
+
+# Network Configuration
+vpc_id = "vpc-032006fdcc7451f0b"
+
+# Private subnets for ECS tasks (all 6 subnets)
+subnet_ids = [
+  "subnet-0a76a7b77cbf15544", # us-east-1a
+  "subnet-0a7bdceee0ca659cf", # us-east-1b
+  "subnet-0cbc47260c573976d", # us-east-1c
+  "subnet-03495fa10eb5b1702", # us-east-1d
+  "subnet-0a8877e1fe3d2f28f", # us-east-1e
+  "subnet-0807129587c18a318"  # us-east-1f
+]
+
+# Public subnets for ALB (same as above, all private in prod VPC)
+alb_subnet_ids = [
+  "subnet-0a76a7b77cbf15544", # us-east-1a
+  "subnet-0a7bdceee0ca659cf", # us-east-1b
+  "subnet-0cbc47260c573976d", # us-east-1c
+  "subnet-03495fa10eb5b1702", # us-east-1d
+  "subnet-0a8877e1fe3d2f28f", # us-east-1e
+  "subnet-0807129587c18a318"  # us-east-1f
+]
+
+# ECS Configuration
+ecs_cluster_name  = "coreapi-alembic-prod"
+ecs_service_name  = "coreapi-alembic-prod"
+ecs_task_family   = "coreapiupdatedprod"
+container_name    = "updatedcoreapiprod"
+container_port    = 8000
+ecs_task_cpu      = "512"
+ecs_task_memory   = "2048"
+ecs_desired_count = 1
+
+# ECR Configuration
+ecr_repository_name = "coreapi-updated-prod"
+ecr_image_tag       = "latest"
+
+# Load Balancer Configuration
+alb_name            = "coreapi-alembic-prod"
+target_group_name   = "coreapi-updated-alembic-prod"
+health_check_path   = "/docs"
+health_check_grace_period = 180
+
+# SSL Certificate ARN (for HTTPS)
+certificate_arn = "arn:aws:acm:us-east-1:529088256236:certificate/c9d521b1-eaa9-4b03-a8ca-51457dafff40"
+
+# IAM Roles
+task_execution_role_name = "ecsTaskExecutionRole"
+task_role_name           = "ecsTaskExecutionRole"
+
+# RDS Database Configuration
+db_instance_identifier = "coreapidb-prod"
+db_name                = "coreapiprod"
+db_username            = "postgres"
+# IMPORTANT: Set db_password via environment variable or -var flag
+# db_password = "YOUR_DB_PASSWORD_HERE"
+db_instance_class      = "db.t3.medium"
+db_allocated_storage   = 200
+db_engine_version      = "17.4"
+
+# S3 and SQS Configuration
+s3_bucket_name = "qhs-xfer-prod"
+sqs_queue_name = "QHSCOREAPIJOBRUNNER-PROD"
+
+# CloudWatch Logs
+log_group_name     = "/ecs/coreapiupdatedprod"
+log_retention_days = 30

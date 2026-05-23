@@ -1,0 +1,70 @@
+# Development Environment Configuration
+aws_region     = "us-east-2"
+environment    = "dev"
+aws_account_id = "529088256236"
+
+# ECR Configuration
+ecr_repository_name       = "claims-web-dev"
+ecr_image_tag_mutability = "MUTABLE"
+ecr_scan_on_push         = true
+
+# ECS Configuration
+ecs_cluster_name  = "claims-web-dev"
+ecs_service_name  = "claims-web-dev"
+ecs_task_family   = "claims-web-dev"
+ecs_task_cpu      = "512"
+ecs_task_memory   = "1024"
+ecs_desired_count = 1
+
+# Container Configuration
+container_port = 80
+
+# Docker Image
+docker_image_tag = "latest"
+
+# Task Roles
+task_execution_role_name = "ecsTaskExecutionRole"
+
+# VPC and Networking
+vpc_id              = "vpc-00c06bd76378f5310"
+subnet_ids          = [
+    "subnet-0ff07c954589048e5"
+]
+security_group_ids  = [
+    "sg-0a30227bcbecfa73a"
+]
+
+# Load Balancer Subnets
+alb_subnet_ids = [
+  "subnet-08a5ce70db6a55be0",
+  "subnet-0990c97df0b8b176c",
+  "subnet-0ff07c954589048e5"
+]
+
+# Load Balancer Configuration
+alb_name                          = "claims-web-dev"
+alb_security_group_name           = "claims-web-dev-alb"
+target_group_name                 = "claims-web-dev-TG"
+ssl_certificate_arn               = "arn:aws:acm:us-east-2:529088256236:certificate/3a5d00b0-6f0e-4a69-af20-5ff5b5ca9f1e"
+health_check_grace_period_seconds = 150
+
+# Container Name (must match the name in task definition)
+container_name = "claims-web-dev"
+
+# CloudWatch Logs
+log_retention_days = 7
+
+# Health Check Configuration
+health_check_path         = "/"
+health_check_interval     = 30
+health_check_timeout      = 5
+health_check_retries      = 3
+health_check_start_period = 60
+
+# Claims Web Application-specific Configuration
+vite_app_env            = "dev"
+vite_keycloak_url       = "https://keymaster-dev.qualexahealthcare.com"
+vite_keycloak_realm     = "master"
+vite_keycloak_client_id = "React frontend"
+vite_api_base_url       = "https://claims-web-dev-1934971188.us-east-2.elb.amazonaws.com/"
+vite_cms_provider_directory_url = "https://qhs-xfer.s3.us-east-2.amazonaws.com/cms-provider-directory/CMS_Provider_Directory.pdf"

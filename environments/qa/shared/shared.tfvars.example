@@ -1,0 +1,133 @@
+# Example variables for QA shared infrastructure
+# Copy to shared.tfvars and adjust to your environment/account
+
+# Core
+aws_region  = "us-west-1"
+environment = "qa"
+
+# Networking
+vpc_id = "vpc-09cd8663c2b84b41f"
+
+# IAM
+task_execution_role_name = "ecsTaskExecutionRole-qa"
+
+# Secrets - SMTP and SFTP configuration (populate with real credentials before apply)
+smtp_config = {
+  username = "replace-with-smtp-username"
+  password = "replace-with-smtp-password"
+  host     = "replace-with-smtp-host"
+  port     = "replace-with-smtp-port"
+}
+
+sftp_config = {
+  username = "replace-with-sftp-username"
+  password = "replace-with-sftp-password"
+  host     = "replace-with-sftp-host"
+  port     = "replace-with-sftp-port"
+}
+
+greenback_health_sftp_config = {
+  host     = "replace-with-greenback-health-host"
+  username = "replace-with-greenback-health-username"
+  password = "replace-with-greenback-health-password" # pragma: allowlist secret
+  port     = "22"
+}
+
+# Sunfire SFTP configuration
+sunfire_sftp_config = {
+  hostname = "replace-with-sunfire-hostname"
+  username = "replace-with-sunfire-username"
+  password = "replace-with-sunfire-password"
+}
+
+# Nomi Card ID SFTP configuration
+nomi_sftp_config = {
+  username   = "your-nomi-username"
+  host       = "your-nomi-hostname"
+  port       = "22"
+  privateKey = "-----BEGIN OPENSSH PRIVATE KEY-----\nyour-private-key-here\n-----END OPENSSH PRIVATE KEY-----"
+}
+
+# CAS Benefits SFTP credentials (shared secret name across environments)
+cas_benefits_sftp_credentials = {
+  AGENT    = "CAS_BENEFITS"
+  HOST     = "sftp.cas-benefits.example.com"
+  PORT     = "22"
+  PASSWORD = "replace-with-cas-benefits-password"
+}
+
+# Smart Data Solutions (SDS) FTP configuration
+sds_ftp_config = {
+  HOST     = "ftp.smartdatasolutions.example.com"
+  USERNAME = "replace-with-sds-username"
+  PASSWORD = "replace-with-sds-password"
+  PORT     = "22"
+}
+
+# AKOS MD SFTP configuration (shared secret name across environments)
+akos_md_sftp_config = {
+  host     = "replace-with-akos-md-host"
+  username = "replace-with-akos-md-username"
+  password = "replace-with-akos-md-password"
+  port     = "22"
+}
+
+# Medxoom SFTP configuration (shared secret name across environments)
+medxoom_sftp_config = {
+  host     = "replace-with-medxoom-host"
+  username = "replace-with-medxoom-username"
+  password = "replace-with-medxoom-password"
+  port     = "22"
+}
+
+# Connecture CMS API configuration
+connecture_cms_key_config = {
+  API_KEY    = "replace-with-connecture-api-key"
+  SECRET_KEY = "replace-with-connecture-secret-key"
+}
+############################
+## RDS Daily Sync Config  ##
+############################
+
+# Enable daily sync of production CoreAPI RDS to QA
+enable_rds_daily_sync = true
+
+# Cron expression for the daily sync schedule (UTC)
+# Default: 2 AM UTC every day
+# Format: cron(minute hour day month ? day-of-week)
+rds_sync_schedule = "cron(0 2 * * ? *)"
+
+# Production RDS instance identifier (source database)
+prod_rds_identifier = "coreapidb-prod"
+
+# Production RDS region
+prod_rds_region = "us-east-1"
+
+# QA RDS instance identifier (target database)
+qa_rds_identifier = "qualexa-coreapi-qa-db"
+
+# QA RDS region
+qa_rds_region = "us-west-1"
+############################
+## RDS Daily Sync Config  ##
+############################
+
+# Enable daily sync of production CoreAPI RDS to QA
+enable_rds_daily_sync = true
+
+# Cron expression for the daily sync schedule (UTC)
+# Default: 2 AM UTC every day
+# Format: cron(minute hour day month ? day-of-week)
+rds_sync_schedule = "cron(0 2 * * ? *)"
+
+# Production RDS instance identifier (source database)
+prod_rds_identifier = "coreapidb-prod"
+
+# Production RDS region
+prod_rds_region = "us-east-1"
+
+# QA RDS instance identifier (target database)
+qa_rds_identifier = "qualexa-coreapi-qa-db"
+
+# QA RDS region
+qa_rds_region = "us-west-1"

@@ -1,0 +1,235 @@
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "AllowRestrictedRolePutObject",
+            "Effect": "Allow",
+            "Principal": {
+                "AWS": "arn:aws:iam::529088256236:role/qhs-xfer-restricted-role"
+            },
+            "Action": "s3:PutObject",
+            "Resource": "arn:aws:s3:::qhs-xfer/*"
+        },
+        {
+            "Sid": "AllowRestrictedRoleListBucket",
+            "Effect": "Allow",
+            "Principal": {
+                "AWS": "arn:aws:iam::529088256236:role/qhs-xfer-restricted-role"
+            },
+            "Action": "s3:ListBucket",
+            "Resource": "arn:aws:s3:::qhs-xfer"
+        },
+        {
+            "Sid": "AllowPublicReadForCMSDirectory",
+            "Effect": "Allow",
+            "Principal": {
+                "AWS": "*"
+            },
+            "Action": "s3:GetObject",
+            "Resource": "arn:aws:s3:::qhs-xfer/cms-provider-directory/CMS_Provider_Directory.pdf"
+        },
+        {
+            "Sid": "AllowB2BiReadInput837P",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:GetObjectAttributes",
+                "s3:GetObject"
+            ],
+            "Resource": "arn:aws:s3:::qhs-xfer/reveleer/inbound/837P/input/*"
+        },
+        {
+            "Sid": "AllowB2BiWriteOutput837P",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:DeleteObject",
+                "s3:AbortMultipartUpload"
+            ],
+            "Resource": [
+                "arn:aws:s3:::qhs-xfer/reveleer/inbound/837P/output/*",
+                "arn:aws:s3:::qhs-xfer/reveleer/inbound/837P/failed/*"
+            ]
+        },
+        {
+            "Sid": "AllowB2BiReadInput837I",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:GetObjectAttributes",
+                "s3:GetObject"
+            ],
+            "Resource": "arn:aws:s3:::qhs-xfer/reveleer/inbound/837I/input/*"
+        },
+        {
+            "Sid": "AllowB2BiWriteOutput837I",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:DeleteObject",
+                "s3:AbortMultipartUpload"
+            ],
+            "Resource": [
+                "arn:aws:s3:::qhs-xfer/reveleer/inbound/837I/output/*",
+                "arn:aws:s3:::qhs-xfer/reveleer/inbound/837I/failed/*"
+            ]
+        },
+        {
+            "Sid": "AllowB2BiReadInputPapa837P",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:GetObjectAttributes",
+                "s3:GetObject"
+            ],
+            "Resource": "arn:aws:s3:::qhs-xfer/papa/inbound/837P/input/*"
+        },
+        {
+            "Sid": "AllowB2BiWriteOutputPapa837P",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:DeleteObject",
+                "s3:AbortMultipartUpload"
+            ],
+            "Resource": [
+                "arn:aws:s3:::qhs-xfer/papa/inbound/837P/output/*",
+                "arn:aws:s3:::qhs-xfer/papa/inbound/837P/failed/*"
+            ]
+        },
+        {
+            "Sid": "AllowB2BiReadInput834",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:GetObjectAttributes",
+                "s3:GetObject"
+            ],
+            "Resource": "arn:aws:s3:::qhs-xfer/cigna/inbound/834/input/*"
+        },
+        {
+            "Sid": "AllowB2BiWriteOutput834",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:DeleteObject",
+                "s3:AbortMultipartUpload"
+            ],
+            "Resource": [
+                "arn:aws:s3:::qhs-xfer/cigna/inbound/834/output/*",
+                "arn:aws:s3:::qhs-xfer/cigna/inbound/834/failed/*"
+            ]
+        },
+        {
+            "Sid": "AllowB2BIAvesis834ReadInput",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:GetObjectAttributes",
+                "s3:GetObject"
+            ],
+            "Resource": "arn:aws:s3:::qhs-xfer/avesis/inbound/834/input/*"
+        },
+        {
+            "Sid": "AllowB2BIAvesis834WriteOutput",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:DeleteObject",
+                "s3:AbortMultipartUpload"
+            ],
+            "Resource": [
+                "arn:aws:s3:::qhs-xfer/avesis/inbound/834/output/*",
+                "arn:aws:s3:::qhs-xfer/avesis/inbound/834/failed/*"
+            ]
+        },
+        {
+            "Sid": "AllowB2BIScripius834ReadInput",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:GetObjectAttributes",
+                "s3:GetObject"
+            ],
+            "Resource": "arn:aws:s3:::qhs-xfer/scripius/inbound/834/input/*"
+        },
+        {
+            "Sid": "AllowB2BIScripius834WriteOutput",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:DeleteObject",
+                "s3:AbortMultipartUpload"
+            ],
+            "Resource": [
+                "arn:aws:s3:::qhs-xfer/scripius/inbound/834/output/*",
+                "arn:aws:s3:::qhs-xfer/scripius/inbound/834/failed/*"
+            ]
+        },
+        {
+            "Sid": "AllowB2BIReveleer834ReadInput",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:GetObjectAttributes",
+                "s3:GetObject"
+            ],
+            "Resource": "arn:aws:s3:::qhs-xfer/reveleer/inbound/834/input/*"
+        },
+        {
+            "Sid": "AllowB2BIReveleer834WriteOutput",
+            "Effect": "Allow",
+            "Principal": {
+                "Service": "b2bi.amazonaws.com"
+            },
+            "Action": [
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:DeleteObject",
+                "s3:AbortMultipartUpload"
+            ],
+            "Resource": [
+                "arn:aws:s3:::qhs-xfer/reveleer/inbound/834/output/*",
+                "arn:aws:s3:::qhs-xfer/reveleer/inbound/834/failed/*"
+            ]
+        }
+    ]
+}

@@ -1,0 +1,10 @@
+{
+  "active_plan": "/Users/hllywluis/Nextcloud/Developer/Work/infrastructure/.sisyphus/plans/b2bi-prod-qa-deploy.md",
+  "started_at": "2026-03-17T15:33:23.535Z",
+  "session_ids": [
+    "ses_30391d83fffeQP8O4rgghZY6WQ"
+  ],
+  "plan_name": "b2bi-prod-qa-deploy",
+  "agent": "atlas",
+  "worktree_path": "/Users/hllywluis/Nextcloud/Developer/Work/infrastructure"
+}

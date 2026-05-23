@@ -1,0 +1,4 @@
+# SigNoz Configuration - Development Environment
+# This file contains Terraform variables for SigNoz monitoring platform
+
+# Add SigNoz-specific variables here as needed

@@ -1,0 +1,17 @@
+=== QA Evidence: Queue Routing ===
+Reveleer 834 → coreapi_job_runner (expect match):
+    queue_arn     = aws_sqs_queue.coreapi_job_runner.arn
+Cigna 834 → data_pipelines_python (expect match):
+    queue_arn     = aws_sqs_queue.data_pipelines_python.arn
+    queue_arn     = aws_sqs_queue.data_pipelines_python.arn
+Avesis 834 → data_pipelines_python:
+    queue_arn     = aws_sqs_queue.data_pipelines_python.arn
+    queue_arn     = aws_sqs_queue.data_pipelines_python.arn
+Scripius 834 → data_pipelines_python:
+    queue_arn     = aws_sqs_queue.data_pipelines_python.arn
+    queue_arn     = aws_sqs_queue.data_pipelines_python.arn
+Reveleer 837P → data_pipelines_python:
+    queue_arn     = aws_sqs_queue.data_pipelines_python.arn
+    queue_arn     = aws_sqs_queue.data_pipelines_python.arn
+Reveleer 837I → data_pipelines_python:
+    queue_arn     = aws_sqs_queue.data_pipelines_python.arn

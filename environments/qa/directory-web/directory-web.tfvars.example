@@ -1,0 +1,44 @@
+# Directory Web QA Environment Variables
+# Copy this file to directory-web.tfvars and fill in the values
+
+# AWS Configuration
+aws_region  = "us-west-1"
+environment = "qa"
+
+# VPC Configuration
+vpc_id = "vpc-09cd8663c2b84b41f"
+
+# ECS Task Subnets (private subnets for security)
+subnet_ids = [
+  "subnet-0178715868c6eb836",  # us-west-1b private subnet (192.168.4.0/24)
+  "subnet-02f989d1852fb8d6e"   # us-west-1a private subnet (192.168.3.0/24)
+]
+
+# Load Balancer Subnets (PUBLIC subnets required for internet-facing ALB)
+alb_subnet_ids = [
+  "subnet-0d4f0431f35096e15",  # us-west-1a public subnet (192.168.1.0/24)
+  "subnet-083dea3ee5ba5d539"   # us-west-1b public subnet (192.168.2.0/24)
+]
+
+# Application Configuration
+app_name       = "directory-web"
+container_port = 80
+desired_count  = 1
+
+# Task Configuration
+task_cpu    = "256"
+task_memory = "512"
+
+# Container Image
+container_image = "nginx:latest"
+
+# Environment Variables
+vite_keycloak_url      = "https://keymaster-qa.qualexahealthcare.com"
+vite_keycloak_realm    = "qualexa"
+vite_keycloak_client   = "directory-web"
+vite_api_base_url      = "https://qa-api.healthy-ms.com"
+vite_environment       = "qa"
+
+# HTTPS Configuration (disabled until SSL certificate is provisioned in us-west-1)
+enable_https        = false
+certificate_arn     = ""

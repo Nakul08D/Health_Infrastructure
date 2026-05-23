@@ -1,0 +1,42 @@
+# AWS Configuration (Production)
+aws_region     = "us-east-1"
+environment    = "prod"
+aws_account_id = "123456789012"
+aws_profile    = "default"
+
+# Network Configuration
+vpc_id             = "vpc-xxxxx"  # Replace with your prod VPC ID
+availability_zones = ["us-east-1a", "us-east-1b"]  # Use 2+ AZs for high availability
+
+# Keycloak Configuration
+keycloak_hostname       = "keycloak.example.com"  # Replace with your domain
+keycloak_admin_user     = "admin"
+keycloak_admin_password = "REPLACE_WITH_STRONG_PASSWORD" # CHANGE THIS BEFORE DEPLOYMENT - Min 12 chars with uppercase, lowercase, digit, and special character
+keycloak_image          = "quay.io/keycloak/keycloak:latest"
+
+# SSL/TLS Configuration (REQUIRED for production)
+acm_certificate_arn = ""  # Provide ACM certificate ARN to enable HTTPS - STRONGLY RECOMMENDED FOR PROD
+
+# RDS Database Configuration (Production-optimized)
+db_name                = "keycloak"
+db_username            = "keycloak_admin"
+db_password            = "ExamplePass123!" # CHANGE THIS BEFORE DEPLOYMENT - Min 12 chars with uppercase, lowercase, digit, and special character
+db_engine_version      = "16.1"
+db_instance_class      = "db.t3.small"     # Increase to db.t3.medium or db.m6i.large for production load
+db_allocated_storage   = 100               # Increase based on your usage
+db_iops                = 3000
+db_multi_az            = true              # IMPORTANT: Enable for production
+db_backup_retention_days = 30              # 30-day retention for production
+
+# ECS Configuration (Production-optimized)
+ecs_cpu                  = 1024             # 0.25 vCPU minimum for production
+ecs_memory               = 2048             # 2 GB minimum for production
+ecs_desired_count        = 3                # At least 3 for high availability
+ecs_max_capacity         = 6                # Allow scaling up to handle load spikes
+
+# Auto Scaling Configuration
+autoscaling_cpu_threshold    = 70.0         # Scale when CPU exceeds 70%
+autoscaling_memory_threshold = 80.0         # Scale when memory exceeds 80%
+
+# Logging Configuration
+log_retention_days = 30                     # Keep logs for 30 days in production

@@ -1,0 +1,21 @@
+# B2BI Scripius 834 Configuration - EXAMPLE
+# Copy to b2bi-scripius-834.tfvars and edit values
+
+aws_region             = "us-east-2"
+environment            = "dev"
+terraform_state_bucket = "terraform-state-bucket-dev1925"
+
+# Resource Naming
+prefix = "Scripius-834-Inbound-Test"
+
+# S3 Paths
+s3_bucket_name = "qhs-xfer"
+s3_input_key   = "scripius/inbound/834/input/"
+s3_output_key  = "scripius/inbound/834/output/"
+
+# Partnership
+partnership_name  = "Scripius-834-Inbound-Partnership-Test"
+partnership_email = "edi@scripius.com"
+
+# Validation
+validate_edi = true

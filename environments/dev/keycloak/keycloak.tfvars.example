@@ -1,0 +1,43 @@
+# AWS Configuration
+aws_region     = "us-east-2"
+environment    = "dev"
+aws_account_id = "123456789012"
+aws_profile    = "default"
+
+# Network Configuration
+vpc_id             = "vpc-00c06bd76378f5310"
+availability_zones = ["us-east-2a", "us-east-2b"]
+
+# Keycloak Configuration
+keycloak_hostname       = "keycloak-dev.example.com"
+keycloak_admin_user     = "admin"
+keycloak_admin_password = "REPLACE_WITH_STRONG_PASSWORD" # CHANGE THIS BEFORE DEPLOYMENT - Min 12 chars with uppercase, lowercase, digit, and special character
+keycloak_image          = "quay.io/keycloak/keycloak:latest"
+
+# SSL/TLS Configuration (optional but strongly recommended for production)
+acm_certificate_arn = "" # Provide ACM certificate ARN to enable HTTPS
+
+# RDS Database Configuration
+db_name                = "keycloak"
+db_username            = "keycloak_admin"
+db_password            = "REPLACE_WITH_STRONG_PASSWORD" # CHANGE THIS BEFORE DEPLOYMENT - Min 12 chars with uppercase, lowercase, digit, and special character
+db_engine_version      = "16.1"
+db_instance_class      = "db.t3.micro"
+db_allocated_storage   = 20
+db_iops                = 3000  # gp3 baseline; db.t3.micro may not deliver full performance
+db_multi_az            = false # Set to true for production
+db_backup_retention_days = 7
+
+# ECS Configuration
+ecs_cpu                  = 512
+ecs_memory               = 1024
+ecs_desired_count        = 2
+ecs_max_capacity         = 4
+ecs_assign_public_ip     = false # Set to true if tasks run in public subnets without NAT
+
+# Auto Scaling Configuration
+autoscaling_cpu_threshold    = 70.0
+autoscaling_memory_threshold = 80.0
+
+# Logging Configuration
+log_retention_days = 7

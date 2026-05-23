@@ -1,0 +1,3 @@
+      "${aws_s3_bucket.qhs_xfer_prod.arn}/reveleer/inbound/837P/input/*"
+      "${aws_s3_bucket.qhs_xfer_prod.arn}/reveleer/inbound/837P/output/*",
+      "${aws_s3_bucket.qhs_xfer_prod.arn}/reveleer/inbound/837P/failed/*"

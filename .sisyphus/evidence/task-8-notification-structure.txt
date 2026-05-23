@@ -1,0 +1,5 @@
+=== QA Evidence: Notification Structure ===
+aws_s3_bucket_notification resource count (expect 1):
+1
+filter_prefix count (expect 6):
+6

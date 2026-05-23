@@ -1,0 +1,73 @@
+# QA Environment Configuration for Claims Web
+aws_region     = "us-west-1"
+environment    = "qa"
+aws_account_id = "529088256236"
+
+# ECR Configuration
+ecr_repository_name       = "claims-web-qa"
+bff_ecr_repository_name   = "claims-web-bff-qa"
+ecr_image_tag_mutability  = "MUTABLE"
+ecr_scan_on_push          = true
+
+# ECS Configuration
+ecs_cluster_name  = "claims-web-qa"
+ecs_service_name  = "claims-web-qa-service"
+ecs_task_family   = "claims-web-qa"
+ecs_task_cpu      = "512"
+ecs_task_memory   = "1024"
+ecs_desired_count = 1
+
+# Frontend Container Configuration
+frontend_container_name   = "claims-web-qa"
+frontend_container_port   = 80
+frontend_docker_image_tag = "latest"
+
+# BFF Container Configuration
+bff_container_name       = "claims-web-bff-qa"
+bff_container_port       = 3000
+bff_docker_image_tag    = "latest"
+
+# Task Roles
+task_execution_role_name = "ecsTaskExecutionRole"
+
+# VPC and Networking (QA VPC in us-west-1)
+vpc_id = "vpc-09cd8663c2b84b41f"
+subnet_ids = [
+  "subnet-0178715868c6eb836",
+  "subnet-02f989d1852fb8d6e"
+]
+ecs_security_group_name = "claims-web-qa-ecs-sg"
+
+# Load Balancer Subnets (PUBLIC subnets required for internet-facing ALB)
+alb_subnet_ids = [
+  "subnet-0d4f0431f35096e15", # us-west-1a public subnet (192.168.1.0/24)
+  "subnet-083dea3ee5ba5d539"  # us-west-1b public subnet (192.168.2.0/24)
+]
+
+# Load Balancer Configuration
+alb_name                          = "claims-web-qa"
+alb_security_group_name           = "claims-web-qa-alb-sg"
+target_group_name                 = "claims-web-qa-tg"
+health_check_grace_period_seconds = 150
+
+# Temporarily disable HTTPS listener until a certificate exists in us-west-1
+enable_https        = false
+ssl_certificate_arn = ""
+
+# CloudWatch Logs
+log_retention_days = 7
+
+# Health Check Configuration
+health_check_path         = "/"
+health_check_interval     = 30
+health_check_timeout      = 5
+health_check_retries      = 3
+health_check_start_period = 60
+
+# Claims Web Application-specific Configuration (QA environment)
+vite_app_env                    = "qa"
+vite_keycloak_url               = "https://keymaster-qa.qualexahealthcare.com"
+vite_keycloak_realm             = "master"
+vite_keycloak_client_id         = "React frontend"
+vite_api_base_url               = "https://qa-api.healthy-ms.com"
+vite_cms_provider_directory_url = "https://qhs-xfer-qa.s3.us-west-1.amazonaws.com/cms-provider-directory/CMS_Provider_Directory.pdf"

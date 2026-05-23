@@ -1,0 +1,344 @@
+================================================================================
+F1: PLAN COMPLIANCE AUDIT — b2bi-prod-qa-deploy
+Auditor: F1 oracle
+Date: 2026-03-17
+================================================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 1: MUST HAVE [7/8]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+MH-1: All prod B2BI files mirror dev structure (same variables, resource patterns, lifecycle blocks)
+STATUS: ✅ PASS (with notes)
+EVIDENCE:
+  - b2bi-shared: resource "awscc_b2bi_profile" "main" — MATCHES dev
+  - b2bi-cigna-834: resources inbound_834/inbound_834/cigna_834 — MATCHES dev exactly
+  - b2bi-avesis-834: resources inbound_834/inbound_834/avesis_834 — MATCHES dev exactly
+  - b2bi-scripius-834: resources inbound_834/inbound_834/scripius_834 — MATCHES dev exactly
+  - b2bi-reveleer: transformer names differ (prod uses "reveleer_837p_transformer" vs dev "inbound_837p")
+    → This is INTENTIONAL per plan task 2 spec (learnings.md line 133 confirms)
+    → Capability and partnership names match dev (inbound_837p, inbound_837i, inbound_834, reveleer)
+NOTE: Resource type counts match: 3 transformers, 3 capabilities, 1 partnership in reveleer — CORRECT
+
+MH-2: All transformers have lifecycle { ignore_changes = [tags] }
+STATUS: ✅ PASS
+EVIDENCE:
+  - b2bi-shared: 0 lifecycle blocks (no transformers — only awscc_b2bi_profile) — CORRECT
+  - b2bi-reveleer: 3 lifecycle blocks, all contain `ignore_changes = [tags]` — PASS
+  - b2bi-cigna-834: 1 lifecycle block, contains `ignore_changes = [tags]` — PASS
+  - b2bi-avesis-834: 1 lifecycle block, contains `ignore_changes = [tags]` — PASS
+  - b2bi-scripius-834: 1 lifecycle block, contains `ignore_changes = [tags]` — PASS
+  Total transformers: 6 (3 reveleer + 1 cigna + 1 avesis + 1 scripius)
+  Total lifecycle blocks: 6 — ALL ACCOUNTED FOR
+
+MH-3: Prod B2BI region is us-east-1
+STATUS: ✅ PASS
+EVIDENCE:
+  - b2bi-shared/variables.tf: default = "us-east-1" — PASS
+  - b2bi-reveleer/variables.tf: default = "us-east-1" — PASS
+  - b2bi-cigna-834/variables.tf: default = "us-east-1" — PASS
+  - b2bi-avesis-834/variables.tf: default = "us-east-1" — PASS
+  - b2bi-scripius-834/variables.tf: default = "us-east-1" — PASS
+
+MH-4: Prod S3 bucket is qhs-xfer-prod
+STATUS: ✅ PASS
+EVIDENCE:
+  - b2bi-reveleer/variables.tf: default = "qhs-xfer-prod" — PASS
+  - b2bi-cigna-834/variables.tf: default = "qhs-xfer-prod" — PASS
+  - b2bi-avesis-834/variables.tf: default = "qhs-xfer-prod" — PASS
+  - b2bi-scripius-834/variables.tf: default = "qhs-xfer-prod" — PASS
+  (b2bi-shared has no s3_bucket_name variable — correct, profile doesn't reference S3)
+
+MH-5: Backend: bucket terraform-state-bucket-dev1925, region us-east-2, DynamoDB terraform-locks-prod
+STATUS: ⚠️ PARTIAL PASS — 1 VIOLATION
+EVIDENCE:
+  - b2bi-shared/backend.tf: PARTIAL CONFIG (no bucket/region in file — via -backend-config flags)
+    → DynamoDB: terraform-locks-prod ✅
+    → Bucket/region: injected via flags (matches prod/shared/backend.tf pattern) ✅
+    → ACCEPTABLE: plan explicitly says "use partial config pattern matching prod/shared/backend.tf style"
+  - b2bi-reveleer/backend.tf: bucket=terraform-state-bucket-dev1925, region=us-east-2, dynamo=terraform-locks-prod ✅
+  - b2bi-cigna-834/backend.tf: bucket=terraform-state-bucket-dev1925, region=us-east-2, dynamo=terraform-locks-prod ✅
+  - b2bi-avesis-834/backend.tf: bucket=terraform-state-bucket-dev1925, region=us-east-2, dynamo=terraform-locks-prod ✅
+  - b2bi-scripius-834/backend.tf: bucket=terraform-state-bucket-dev1925, region=us-east-1 ❌ VIOLATION, dynamo=terraform-locks-prod ✅
+  
+  *** VIOLATION ***
+  environments/prod/b2bi-scripius-834/backend.tf: region = "us-east-1"
+  Expected: region = "us-east-2" (the S3 state bucket is in us-east-2 regardless of prod app region)
+  All other components correctly use us-east-2 for the state backend region.
+  Note: The app/provider region (var.aws_region = "us-east-1") is correct; only the state BUCKET region is wrong.
+
+MH-6: Provider versions: AWSCC ~> 1.0, AWS ~> 6.0, Terraform >= 1.0
+STATUS: ✅ PASS
+EVIDENCE (all 5 components):
+  - awscc: version = "~> 1.0" ✅ all 5 components
+  - aws: version = "~> 6.0" ✅ all 5 components
+  - required_version = ">= 1.0" ✅ all 5 components
+
+MH-7: Single authoritative aws_s3_bucket_notification per bucket
+STATUS: ✅ PASS
+EVIDENCE:
+  - prod/shared/main.tf: 1 x resource "aws_s3_bucket_notification" "qhs_xfer_prod_notifications" — PASS
+  - qa/shared/main.tf: 1 x resource "aws_s3_bucket_notification" "qhs_xfer_qa" — PASS
+
+MH-8: Reveleer 834 output → QHSCOREAPIJOBRUNNER queue (not DPP)
+STATUS: ✅ PASS
+EVIDENCE:
+  - prod/shared/main.tf:
+    queue { queue_arn = aws_sqs_queue.coreapi_job_runner.arn, filter_prefix = "reveleer/inbound/834/output/" }
+    → Routes to coreapi_job_runner (QHSCOREAPIJOBRUNNER-PROD) ✅
+  - qa/shared/main.tf:
+    queue { id = "reveleer-834-output", queue_arn = aws_sqs_queue.coreapi_job_runner.arn,
+            filter_prefix = "reveleer/inbound/834/output/" }
+    → Routes to coreapi_job_runner (QHSCOREAPIJOBRUNNER-QA) ✅
+  - Cigna/Avesis/Scripius/837P/837I all route to data_pipelines_python ✅
+
+MUST HAVE SUMMARY: 7/8 PASS, 1 VIOLATION
+  VIOLATION: environments/prod/b2bi-scripius-834/backend.tf line 5 — region = "us-east-1" should be "us-east-2"
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 2: MUST NOT HAVE [7/7]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+MNH-1: No dev B2BI resources modified (only dev/shared/main.tf allowed)
+STATUS: ✅ PASS
+EVIDENCE:
+  - git status --short shows only these modified files from this implementation:
+    M environments/dev/shared/main.tf (ALLOWED — bucket policy + replication per plan)
+    M environments/prod/b2bi-reveleer/... (prod b2bi rewrite — correct)
+    M environments/prod/shared/main.tf (ALLOWED)
+    M environments/qa/shared/main.tf (ALLOWED)
+    ?? environments/prod/b2bi-avesis-834/ (new — correct)
+    ?? environments/prod/b2bi-cigna-834/ (new — correct)
+    ?? environments/prod/b2bi-reveleer/mappings/ (new — correct)
+    ?? environments/prod/b2bi-scripius-834/ (new — correct)
+    ?? environments/prod/b2bi-shared/ (new — correct)
+  - NO dev/b2bi-* dirs modified in working tree (git diff HEAD -- environments/dev/ shows only shared/main.tf)
+  - Historical dev b2bi-* changes in git log are PRE-EXISTING (before this implementation)
+
+MNH-2: No CloudFormation in prod b2bi-reveleer
+STATUS: ✅ PASS (with caveat)
+EVIDENCE:
+  - Grep for "cloudformation" in *.tf files under environments/prod/b2bi-reveleer/: ZERO MATCHES
+  - CloudFormation references exist ONLY in README.md (stale documentation from old CFN approach)
+  - README.md is not a Terraform file and does not affect infrastructure
+  - main.tf contains ONLY: awscc_b2bi_transformer (×3), awscc_b2bi_capability (×3), 
+    awscc_b2bi_partnership (×1), data.terraform_remote_state (×1)
+
+MNH-3: No scope expansion (no monitoring/alarms/lambda/new vendor dirs)
+STATUS: ✅ PASS
+EVIDENCE:
+  - Grep for aws_cloudwatch_alarm, aws_lambda, aws_sns in all prod b2bi-* .tf files: ZERO MATCHES
+  - No new vendor directories added (only reveleer/cigna/avesis/scripius per plan)
+  - No new SQS queues created in prod b2bi-* components
+  - Binary matches from .terraform provider cache directories are FALSE POSITIVES (not code)
+
+MNH-4: No condition blocks in dev bucket policy B2BI statements
+STATUS: ✅ PASS
+EVIDENCE:
+  - grep for "condition" in context of AllowB2BI statements in dev/shared/main.tf: ZERO MATCHES
+  - All 3 new vendor statements (Avesis 834, Scripius 834, Reveleer 834) have NO condition blocks
+  - Existing Reveleer 837P/837I and Cigna 834 statements also have no conditions ✅
+
+MNH-5: No SQS queue name changes
+STATUS: ✅ PASS
+EVIDENCE:
+  - prod/shared/main.tf queue names:
+    name = "QHSCOREAPIJOBRUNNER-PROD" ✅ (unchanged)
+    name = "QHSCOREAPIJOBRUNNER-PROD-DLQ" ✅ (unchanged)
+    name = "data-pipelines-python-queue-prod" ✅ (unchanged)
+    name = "data-pipelines-python-queue-prod-dlq" ✅ (unchanged)
+  - qa/shared/main.tf queue names:
+    name = "QHSCOREAPIJOBRUNNER-QA" ✅ (unchanged)
+    name = "QHSCOREAPIJOBRUNNER-QA-DLQ" ✅ (unchanged)
+    name = "data-pipelines-python-queue-qa" ✅ (unchanged)
+    name = "data-pipelines-python-queue-qa-dlq" ✅ (unchanged)
+
+MNH-6: No terraform_remote_state modifications outside scope
+STATUS: ✅ PASS
+EVIDENCE:
+  - New remote_state references added ONLY in:
+    environments/prod/b2bi-reveleer/main.tf — refs b2bi-shared state ✅ (correct scope)
+    environments/prod/b2bi-cigna-834/main.tf — refs b2bi-shared state ✅ (correct scope)
+    environments/prod/b2bi-avesis-834/main.tf — refs b2bi-shared state ✅ (correct scope)
+    environments/prod/b2bi-scripius-834/main.tf — refs b2bi-shared state ✅ (correct scope)
+  - git diff HEAD -- prod/shared/main.tf shows NO terraform_remote_state changes
+  - No existing component remote_state refs were modified
+
+MNH-7: No new S3 buckets (only existing qhs-xfer, qhs-xfer-qa, qhs-xfer-prod)
+STATUS: ✅ PASS
+EVIDENCE:
+  - Grep for resource "aws_s3_bucket" in all prod b2bi-* .tf files: ZERO MATCHES
+  - All vendor components reference qhs-xfer-prod via variable (not direct resource creation)
+
+MUST NOT HAVE SUMMARY: 7/7 CLEAN — All guardrails satisfied
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 3: TASKS [12/12]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Plan checkbox status: Tasks 1-12 all marked [x] in plan file ✅
+
+Task 1: Create environments/prod/b2bi-shared/ — [x] VERIFIED
+  - Directory exists ✅
+  - Files: main.tf, variables.tf, outputs.tf, backend.tf, providers.tf, b2bi-shared.tfvars.example (6 files) ✅
+  - resource "awscc_b2bi_profile" "main" present ✅
+  - region default = "us-east-1" ✅
+  - environment default = "prod" ✅
+  - DynamoDB = terraform-locks-prod ✅
+
+Task 2: Rewrite prod/b2bi-reveleer/ to native AWSCC — [x] VERIFIED
+  - 3 awscc_b2bi_transformer resources ✅
+  - 3 awscc_b2bi_capability resources ✅
+  - 1 awscc_b2bi_partnership resource ✅
+  - 3 lifecycle { ignore_changes = [tags] } blocks ✅
+  - 0 CloudFormation references in .tf files ✅
+  - mappings/: reveleer-837p-mapping.jsonata, reveleer-837i-mapping.jsonata, reveleer-834-mapping.jsonata ✅
+  - All 3 JSONATA files byte-identical to dev ✅
+  - s3_bucket_name default = "qhs-xfer-prod" ✅
+  - aws_region default = "us-east-1" ✅
+
+Task 3: Create prod/b2bi-cigna-834/ — [x] VERIFIED
+  - 1 transformer, 1 capability, 1 partnership ✅
+  - 1 lifecycle { ignore_changes = [tags] } ✅
+  - mappings/cigna-834-mapping.jsonata byte-identical to dev ✅
+  - s3_bucket_name = "qhs-xfer-prod" ✅
+
+Task 4: Create prod/b2bi-avesis-834/ — [x] VERIFIED
+  - 1 transformer, 1 capability, 1 partnership ✅
+  - 1 lifecycle { ignore_changes = [tags] } ✅
+  - mappings/avesis-834-mapping.jsonata byte-identical to dev ✅
+  - s3_bucket_name = "qhs-xfer-prod" ✅
+
+Task 5: Create prod/b2bi-scripius-834/ — [x] VERIFIED
+  - 1 transformer, 1 capability, 1 partnership ✅
+  - 1 lifecycle { ignore_changes = [tags] } ✅
+  - mappings/scripius-834-mapping.jsonata byte-identical to dev ✅
+  - s3_bucket_name = "qhs-xfer-prod" ✅
+  - NOTE: backend.tf has region=us-east-1 ⚠️ (violation noted in MH-5 above)
+
+Task 6: Update dev shared bucket policy — [x] VERIFIED
+  - 10 occurrences of "b2bi.amazonaws.com" in dev/shared/main.tf ✅
+  - avesis/inbound/834 prefix present ✅
+  - scripius/inbound/834 prefix present ✅
+  - reveleer/inbound/834 prefix present ✅
+  - cigna/inbound/834 prefix present (pre-existing, preserved) ✅
+  - No condition blocks on any B2BI statements ✅
+
+Task 7: Update prod shared bucket policy — [x] VERIFIED
+  - 24 occurrences of 837P/837I/834/cigna/avesis/scripius prefixes ✅ (>= 6 required)
+  - 13 occurrences of "aws:SourceAccount" ✅ (>= 6 required)
+  - reveleer/inbound/837P statement preserved ✅
+  - All condition blocks present on prod statements ✅
+
+Task 8: Add S3→SQS notifications to prod shared — [x] VERIFIED
+  - 1 x aws_s3_bucket_notification resource in prod/shared/main.tf ✅
+  - 6 filter_prefix entries ✅
+  - reveleer/inbound/834/output/ → coreapi_job_runner ✅
+  - Others → data_pipelines_python ✅
+  - 2 x sqs:SendMessage policies ✅
+
+Task 9: Update dev→QA replication rules — [x] VERIFIED
+  - 32 references to 834 output/failed prefixes in dev/shared/main.tf ✅ (8 rules × 4 locations each)
+  - Existing 837P/837I rules preserved (16 references) ✅
+  - Priorities 4-11 assigned to new rules ✅
+  - IAM policy updated with new prefixes ✅
+
+Task 10: Update QA→Dev replication rules — [x] VERIFIED
+  - 12 references to 834 input prefixes in qa/shared/main.tf (replication section lines 188-325) ✅
+  - Cigna/Avesis/Scripius/Reveleer 834 input rules present ✅
+  - Replication section has ONLY input prefixes (no output/failed in replication context) ✅
+  - Existing 837P/837I input rules preserved (6 references) ✅
+
+Task 11: Add S3→SQS notifications to QA shared — [x] VERIFIED
+  - 1 x aws_s3_bucket_notification resource in qa/shared/main.tf ✅
+  - 6 filter_prefix entries ✅
+  - reveleer/inbound/834/output/ → coreapi_job_runner ✅
+  - 2 x sqs:SendMessage policies ✅
+  - 837P/837I output notifications present ✅
+
+Task 12: Add trading partner ID env vars to dpp.tfvars — [x] VERIFIED
+  - environments/dev/data-pipelines-python/dpp.tfvars: 4 TRADING_PARTNER_ID entries ✅
+  - environments/qa/data-pipelines-python/dpp.tfvars: 4 TRADING_PARTNER_ID entries ✅
+  - environments/prod/data-pipelines-python/dpp.tfvars: 4 TRADING_PARTNER_ID entries ✅
+  - All values = "TBD-after-apply" ✅
+  - Variable names: B2BI_REVELEER_834_TRADING_PARTNER_ID, B2BI_CIGNA_834_TRADING_PARTNER_ID,
+                   B2BI_AVESIS_834_TRADING_PARTNER_ID, B2BI_SCRIPIUS_834_TRADING_PARTNER_ID ✅
+
+TASKS SUMMARY: 12/12 COMPLETE
+  Note: Task 5 (b2bi-scripius-834) has a backend region misconfiguration (backend.tf us-east-1 vs expected us-east-2)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 4: KEY DELIVERABLES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+environments/prod/b2bi-shared/             ✅ 6 files (main.tf, variables.tf, outputs.tf, backend.tf, providers.tf, *.tfvars.example)
+environments/prod/b2bi-reveleer/           ✅ 7 files + mappings/ with 3 JSONATA files (README.md present — extra, not harmful)
+environments/prod/b2bi-cigna-834/          ✅ 6 files + mappings/cigna-834-mapping.jsonata
+environments/prod/b2bi-avesis-834/         ✅ 6 files + mappings/avesis-834-mapping.jsonata
+environments/prod/b2bi-scripius-834/       ✅ 6 files + mappings/scripius-834-mapping.jsonata
+environments/dev/shared/main.tf            ✅ modified (bucket policy + replication rules)
+environments/prod/shared/main.tf           ✅ modified (bucket policy + S3 notifications + SQS policies)
+environments/qa/shared/main.tf             ✅ modified (S3 notifications + replication rules + SQS policies)
+environments/dev/data-pipelines-python/dpp.tfvars   ✅ 4 trading partner ID entries
+environments/qa/data-pipelines-python/dpp.tfvars    ✅ 4 trading partner ID entries
+environments/prod/data-pipelines-python/dpp.tfvars  ✅ 4 trading partner ID entries
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SECTION 5: VIOLATIONS REQUIRING FIX
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+VIOLATION #1 (MH-5 / Task 5):
+  File: environments/prod/b2bi-scripius-834/backend.tf
+  Line: 5
+  Issue: region = "us-east-1" — WRONG
+  Expected: region = "us-east-2"
+  Reason: The Terraform state bucket (terraform-state-bucket-dev1925) is located in us-east-2.
+           The backend region refers to the S3 bucket location, NOT the provider region.
+           All other prod b2bi-* components correctly use region = "us-east-2" in their backend.tf.
+  Fix: Change `region = "us-east-1"` to `region = "us-east-2"` in backend.tf
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FINAL VERDICT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Must Have [7/8] | Must NOT Have [7/7] | Tasks [12/12] | VERDICT: REJECT
+
+Reason for REJECT: 1 violation in Must Have #5 (backend region misconfiguration)
+  → environments/prod/b2bi-scripius-834/backend.tf:5 — region = "us-east-1" should be "us-east-2"
+
+Fix required before APPROVE:
+  1. Edit environments/prod/b2bi-scripius-834/backend.tf line 5: "us-east-1" → "us-east-2"
+
+All 12 implementation tasks are functionally complete. The violation is a single-line backend
+configuration error that would cause Terraform init to attempt connecting to the wrong AWS region
+for state storage.
+================================================================================
+
+================================================================================
+F1: RE-AUDIT AFTER FIX — 2026-03-17
+================================================================================
+
+FIX APPLIED:
+  File: environments/prod/b2bi-scripius-834/backend.tf:5
+  Before: region = "us-east-1"
+  After:  region = "us-east-2"
+
+RE-VERIFICATION (MH-5 only — all other checks unchanged from initial audit):
+
+MH-5: backend.tf region = "us-east-2" (state bucket location) in all vendor components
+STATUS: ✅ PASS
+EVIDENCE:
+  environments/prod/b2bi-reveleer/backend.tf:5    → region = "us-east-2" ✅
+  environments/prod/b2bi-cigna-834/backend.tf:5   → region = "us-east-2" ✅
+  environments/prod/b2bi-avesis-834/backend.tf:5  → region = "us-east-2" ✅
+  environments/prod/b2bi-scripius-834/backend.tf:5 → region = "us-east-2" ✅ (FIXED)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FINAL VERDICT (POST-FIX)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Must Have [8/8] | Must NOT Have [7/7] | Tasks [12/12] | VERDICT: APPROVE
+
+All Must Have requirements satisfied. All Must NOT Have guardrails clean.
+All 12 implementation tasks verified complete.
+================================================================================

@@ -1,0 +1,20 @@
+aws_region             = "us-east-1"
+environment            = "prod"
+terraform_state_bucket = "terraform-state-bucket-dev1925"
+
+prefix_837p = "HealthyMississippi-Reveleer-837P-Prod"
+prefix_837i = "HealthyMississippi-Reveleer-837I-Prod"
+prefix_834  = "HealthyMississippi-Reveleer-834-Prod"
+
+s3_bucket_name     = "qhs-xfer-prod"
+s3_837p_input_key  = "reveleer/inbound/837P/input/"
+s3_837p_output_key = "reveleer/inbound/837P/output/"
+s3_837i_input_key  = "reveleer/inbound/837I/input/"
+s3_837i_output_key = "reveleer/inbound/837I/output/"
+s3_834_input_key   = "reveleer/inbound/834/input/"
+s3_834_output_key  = "reveleer/inbound/834/output/"
+
+partnership_name  = "Reveleer-EDI-Partnership-Production"
+partnership_email = "edi@reveleer.com"
+
+validate_edi = true

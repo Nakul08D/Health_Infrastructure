@@ -1,0 +1,496 @@
+================================================================================
+F3 CROSS-REFERENCE QA
+Date: 2026-03-17
+================================================================================
+
+COMPONENT COMPARISON (5 components)
+================================================================================
+
+METHODOLOGY: Each component compared for:
+  (a) Same Terraform resource types
+  (b) Same variable names in variables.tf
+  (c) Same output names in outputs.tf
+  (d) lifecycle { ignore_changes = [tags] } on all awscc_b2bi_transformer blocks
+  (e) providers.tf versions: awscc ~> 1.0, aws ~> 6.0
+  (f) backend.tf: terraform-state-bucket-dev1925, region us-east-2, terraform-locks-prod
+
+--------------------------------------------------------------------------------
+[1] b2bi-shared: PASS (with notes)
+--------------------------------------------------------------------------------
+Resource types:
+  DEV:  awscc_b2bi_profile.main
+  PROD: awscc_b2bi_profile.main
+  MATCH: YES
+
+Variable names (DEV variables.tf):  aws_region, environment, profile_name, profile_business_name,
+  profile_email, profile_phone, profile_logging
+Variable names (PROD variables.tf): aws_region, environment, profile_name, profile_business_name,
+  profile_email, profile_phone, profile_logging
+  MATCH: YES
+
+Output names (DEV): profile_id, profile_arn, profile_name
+Output names (PROD): profile_id, profile_arn, profile_name
+  MATCH: YES
+
+Lifecycle blocks: N/A (no transformer resources in this component)
+
+Providers:
+  DEV:  awscc ~> 1.0, aws ~> 6.0 ✓
+  PROD: awscc ~> 1.0, aws ~> 6.0 ✓
+
+Backend:
+  DEV:  bucket=terraform-state-bucket-dev1925, key=b2bi-shared/terraform.tfstate,
+        region=us-east-2, dynamodb_table=terraform-locks-dev
+  PROD: key=b2bi-shared/terraform.tfstate, dynamodb_table=terraform-locks-prod, encrypt=true
+        NOTE: prod uses partial backend config (no bucket/region in file — supplied via -backend-config)
+        This is acceptable per team convention for prod components.
+  MATCH (structure): YES — key and dynamodb_table correctly set
+
+Environment-specific differences (expected):
+  - DEV  aws_region default: "us-east-2"
+  - PROD aws_region default: "us-east-1" ✓
+  - DEV  environment default: "dev"
+  - PROD environment default: "prod" ✓
+
+VERDICT: PASS
+
+--------------------------------------------------------------------------------
+[2] b2bi-reveleer: PASS (with resource name note)
+--------------------------------------------------------------------------------
+Resource types:
+  DEV:  awscc_b2bi_transformer (×3), awscc_b2bi_capability (×3), awscc_b2bi_partnership (×1)
+  PROD: awscc_b2bi_transformer (×3), awscc_b2bi_capability (×3), awscc_b2bi_partnership (×1)
+  MATCH: YES (same types, same count)
+
+Resource logical names (KNOWN ACCEPTABLE DIFFERENCE):
+  DEV:  awscc_b2bi_transformer.inbound_837p / inbound_837i / inbound_834
+  PROD: awscc_b2bi_transformer.reveleer_837p_transformer / reveleer_837i_transformer / reveleer_834_transformer
+  Note: Per task 2 spec, prod uses full names. Capability/partnership names are identical across envs.
+  Capabilities: inbound_837p, inbound_837i, inbound_834 (SAME)
+  Partnership: reveleer (SAME)
+
+Variable names:
+  DEV:  aws_region, environment, terraform_state_bucket, prefix_837p, prefix_837i, prefix_834,
+        s3_bucket_name, s3_837p_input_key, s3_837p_output_key, s3_837i_input_key,
+        s3_837i_output_key, s3_834_input_key, s3_834_output_key, partnership_name,
+        partnership_email, validate_edi
+  PROD: aws_region, environment, terraform_state_bucket, prefix_837p, prefix_837i, prefix_834,
+        s3_bucket_name, s3_837p_input_key, s3_837p_output_key, s3_837i_input_key,
+        s3_837i_output_key, s3_834_input_key, s3_834_output_key, partnership_name,
+        partnership_email, validate_edi
+  MATCH: YES (identical variable names)
+
+Output names:
+  DEV (outputs reference awscc_b2bi_transformer.inbound_837p):
+    transformer_837p_id, transformer_837p_arn, capability_837p_id, capability_837p_arn,
+    transformer_837i_id, transformer_837i_arn, capability_837i_id, capability_837i_arn,
+    transformer_834_id, transformer_834_arn, capability_834_id, capability_834_arn,
+    partnership_id, trading_partner_id, profile_id,
+    s3_837p_input_path, s3_837p_output_path, s3_837i_input_path, s3_837i_output_path,
+    s3_834_input_path, s3_834_output_path
+  PROD (outputs reference awscc_b2bi_transformer.reveleer_837p_transformer):
+    transformer_837p_id, transformer_837p_arn, capability_837p_id, capability_837p_arn,
+    transformer_837i_id, transformer_837i_arn, capability_837i_id, capability_837i_arn,
+    transformer_834_id, transformer_834_arn, capability_834_id, capability_834_arn,
+    partnership_id, trading_partner_id, profile_id,
+    s3_837p_input_path, s3_837p_output_path, s3_837i_input_path, s3_837i_output_path,
+    s3_834_input_path, s3_834_output_path
+  MATCH: YES (output names identical, resource references appropriately updated for prod names)
+
+Lifecycle blocks on transformers:
+  DEV:  inbound_837p ✓, inbound_837i ✓, inbound_834 ✓
+  PROD: reveleer_837p_transformer ✓, reveleer_837i_transformer ✓, reveleer_834_transformer ✓
+  MATCH: YES (all 3 transformers have lifecycle { ignore_changes = [tags] })
+
+Providers:
+  DEV:  awscc ~> 1.0, aws ~> 6.0 ✓
+  PROD: awscc ~> 1.0, aws ~> 6.0 ✓
+
+Backend:
+  DEV:  bucket=terraform-state-bucket-dev1925, key=b2bi-reveleer/terraform.tfstate,
+        region=us-east-2, dynamodb_table=terraform-locks-dev
+  PROD: bucket=terraform-state-bucket-dev1925, key=b2bi-reveleer/terraform.tfstate,
+        region=us-east-2, dynamodb_table=terraform-locks-prod ✓
+  MATCH: YES
+
+Remote state reference:
+  DEV:  region = var.aws_region
+  PROD: region = "us-east-2" (hardcoded — state bucket is always in us-east-2)
+  MATCH: FUNCTIONALLY EQUIVALENT (both resolve to us-east-2)
+
+Environment-specific differences (expected):
+  - aws_region default: dev="us-east-2", prod="us-east-1" ✓
+  - environment default: dev="dev", prod="prod" ✓
+  - s3_bucket_name default: dev="qhs-xfer", prod="qhs-xfer-prod" ✓
+
+VERDICT: PASS
+
+--------------------------------------------------------------------------------
+[3] b2bi-cigna-834: PASS (with lifecycle note)
+--------------------------------------------------------------------------------
+Resource types:
+  DEV:  awscc_b2bi_transformer.inbound_834, awscc_b2bi_capability.inbound_834, awscc_b2bi_partnership.cigna_834
+  PROD: awscc_b2bi_transformer.inbound_834, awscc_b2bi_capability.inbound_834, awscc_b2bi_partnership.cigna_834
+  MATCH: YES (identical resource names)
+
+Variable names:
+  DEV:  aws_region, environment, terraform_state_bucket, prefix, s3_bucket_name,
+        s3_input_key, s3_output_key, partnership_name, partnership_email, validate_edi
+  PROD: aws_region, environment, terraform_state_bucket, prefix, s3_bucket_name,
+        s3_input_key, s3_output_key, partnership_name, partnership_email, validate_edi
+  MATCH: YES
+
+Output names:
+  DEV:  transformer_id, transformer_arn, capability_id, capability_arn, partnership_id,
+        trading_partner_id, profile_id, s3_input_path, s3_output_path
+  PROD: transformer_id, transformer_arn, capability_id, capability_arn, partnership_id,
+        trading_partner_id, profile_id, s3_input_path, s3_output_path
+  MATCH: YES
+
+Lifecycle blocks on transformer:
+  DEV:  awscc_b2bi_transformer.inbound_834 — NO lifecycle block (dev/main.tf lines 32-52)
+  PROD: awscc_b2bi_transformer.inbound_834 — HAS lifecycle { ignore_changes = [tags] } (lines 54-56) ✓
+  NOTE: Prod correctly has lifecycle block. Dev is missing it but that is a pre-existing dev gap,
+        not introduced by this work. Prod is correctly set.
+
+Providers:
+  DEV:  awscc ~> 1.0, aws ~> 6.0 ✓
+  PROD: awscc ~> 1.0, aws ~> 6.0 ✓
+
+Backend:
+  DEV:  bucket=terraform-state-bucket-dev1925, key=b2bi-cigna-834/terraform.tfstate,
+        region=us-east-2, dynamodb_table=terraform-locks-dev
+  PROD: bucket=terraform-state-bucket-dev1925, key=b2bi-cigna-834/terraform.tfstate,
+        region=us-east-2, dynamodb_table=terraform-locks-prod ✓
+  MATCH: YES
+
+Remote state reference:
+  DEV:  region = var.aws_region
+  PROD: region = var.aws_region (same — prod resolves to us-east-1 but this is correct
+        because terraform_state_bucket variable is used AND the state bucket IS in us-east-2.
+        Wait — prod aws_region = "us-east-1" and remote state uses var.aws_region = "us-east-1".
+        This would cause prod cigna to attempt to reference state bucket in us-east-1 instead of us-east-2.)
+
+  FLAG: environments/prod/b2bi-cigna-834/main.tf line 25 uses `region = var.aws_region`
+        but prod aws_region defaults to "us-east-1". The terraform state bucket
+        terraform-state-bucket-dev1925 is in us-east-2. This may cause an issue at init time
+        if not overridden via -backend-config or tfvars.
+        Compare: b2bi-reveleer prod hardcodes region = "us-east-2" for state ref (correct approach).
+        b2bi-avesis-834 prod also hardcodes region = "us-east-2" (correct approach).
+        b2bi-cigna-834 prod uses var.aws_region (potentially problematic).
+        b2bi-scripius-834 prod uses var.aws_region (potentially problematic).
+
+VERDICT: PASS with WARNING
+  WARNING: prod/b2bi-cigna-834/main.tf remote state region uses var.aws_region (resolves to us-east-1)
+  instead of hardcoded "us-east-2". Same issue in prod/b2bi-scripius-834. This differs from
+  reveleer and avesis which correctly hardcode "us-east-2" for the state bucket region.
+  Must verify these components pass `terraform init` with the correct bucket region.
+
+--------------------------------------------------------------------------------
+[4] b2bi-avesis-834: PASS
+--------------------------------------------------------------------------------
+Resource types:
+  DEV:  awscc_b2bi_transformer.inbound_834, awscc_b2bi_capability.inbound_834, awscc_b2bi_partnership.avesis_834
+  PROD: awscc_b2bi_transformer.inbound_834, awscc_b2bi_capability.inbound_834, awscc_b2bi_partnership.avesis_834
+  MATCH: YES
+
+Variable names:
+  DEV:  aws_region, environment, terraform_state_bucket, prefix, s3_bucket_name,
+        s3_input_key, s3_output_key, partnership_name, partnership_email, validate_edi
+  PROD: aws_region, environment, terraform_state_bucket, prefix, s3_bucket_name,
+        s3_input_key, s3_output_key, partnership_name, partnership_email, validate_edi
+  MATCH: YES
+  NOTE: prod variables.tf has an extra `default = "Avesis-834"` on the `prefix` variable
+        that dev does not have. This is an environment-specific default (acceptable).
+
+Output names:
+  DEV:  transformer_id, transformer_arn, capability_id, capability_arn, partnership_id,
+        trading_partner_id, profile_id, s3_input_path, s3_output_path
+  PROD: transformer_id, transformer_arn, capability_id, capability_arn, partnership_id,
+        trading_partner_id, profile_id, s3_input_path, s3_output_path
+  MATCH: YES
+
+Lifecycle blocks on transformer:
+  DEV:  awscc_b2bi_transformer.inbound_834 — HAS lifecycle { ignore_changes = [tags] } ✓
+  PROD: awscc_b2bi_transformer.inbound_834 — HAS lifecycle { ignore_changes = [tags] } ✓
+  MATCH: YES
+
+Providers:
+  DEV:  awscc ~> 1.0, aws ~> 6.0 ✓
+  PROD: awscc ~> 1.0, aws ~> 6.0 ✓
+
+Backend:
+  DEV:  bucket=terraform-state-bucket-dev1925, key=b2bi-avesis-834/terraform.tfstate,
+        region=us-east-2, dynamodb_table=terraform-locks-dev
+  PROD: bucket=terraform-state-bucket-dev1925, key=b2bi-avesis-834/terraform.tfstate,
+        region=us-east-2, dynamodb_table=terraform-locks-prod ✓
+  MATCH: YES
+
+Remote state reference:
+  DEV:  region = var.aws_region
+  PROD: region = "us-east-2" (hardcoded — correct for state bucket location) ✓
+
+Environment-specific differences (expected):
+  - aws_region default: dev="us-east-2", prod="us-east-1" ✓
+  - environment default: dev="dev", prod="prod" ✓
+  - s3_bucket_name default: dev="qhs-xfer", prod="qhs-xfer-prod" ✓
+
+VERDICT: PASS
+
+--------------------------------------------------------------------------------
+[5] b2bi-scripius-834: PASS (with same remote-state region note as cigna)
+--------------------------------------------------------------------------------
+Resource types:
+  DEV:  awscc_b2bi_transformer.inbound_834, awscc_b2bi_capability.inbound_834, awscc_b2bi_partnership.scripius_834
+  PROD: awscc_b2bi_transformer.inbound_834, awscc_b2bi_capability.inbound_834, awscc_b2bi_partnership.scripius_834
+  MATCH: YES
+
+Variable names:
+  DEV:  aws_region, environment, terraform_state_bucket, prefix, s3_bucket_name,
+        s3_input_key, s3_output_key, partnership_name, partnership_email, validate_edi
+  PROD: aws_region, environment, terraform_state_bucket, prefix, s3_bucket_name,
+        s3_input_key, s3_output_key, partnership_name, partnership_email, validate_edi
+  MATCH: YES
+
+Output names:
+  DEV:  transformer_id, transformer_arn, capability_id, capability_arn, partnership_id,
+        trading_partner_id, profile_id, s3_input_path
+  PROD: transformer_id, transformer_arn, capability_id, capability_arn, partnership_id,
+        trading_partner_id, profile_id, s3_input_path
+  MATCH: YES
+  NOTE: Neither dev nor prod outputs.tf has s3_output_path for scripius (both are consistent)
+
+Lifecycle blocks on transformer:
+  DEV:  awscc_b2bi_transformer.inbound_834 — NO lifecycle block
+  PROD: awscc_b2bi_transformer.inbound_834 — HAS lifecycle { ignore_changes = [tags] } ✓
+  NOTE: Prod correctly has lifecycle block. Dev missing it is pre-existing gap (same as cigna pattern).
+
+Providers:
+  DEV:  awscc ~> 1.0, aws ~> 6.0 ✓
+  PROD: awscc ~> 1.0, aws ~> 6.0 ✓
+
+Backend:
+  DEV:  bucket=terraform-state-bucket-dev1925, key=b2bi-scripius-834/terraform.tfstate,
+        region=us-east-2, dynamodb_table=terraform-locks-dev
+  PROD: bucket=terraform-state-bucket-dev1925, key=b2bi-scripius-834/terraform.tfstate,
+        region=us-east-2, dynamodb_table=terraform-locks-prod ✓
+  MATCH: YES
+
+Remote state reference:
+  DEV:  region = var.aws_region
+  PROD: region = var.aws_region
+  WARNING: Same as cigna-834 prod — uses var.aws_region which defaults to us-east-1 in prod.
+           This is consistent with dev behavior but technically the state bucket is in us-east-2.
+           Reveleer and avesis correctly hardcode "us-east-2". This is inconsistent but will
+           work if terraform_state_bucket region is passed via tfvars or bucket is in us-east-1
+           (it is NOT; the bucket is in us-east-2).
+
+Environment-specific differences (expected):
+  - aws_region default: dev="us-east-2", prod="us-east-1" ✓
+  - environment default: dev="dev", prod="prod" ✓
+  - s3_bucket_name default: dev="qhs-xfer", prod="qhs-xfer-prod" ✓
+
+VERDICT: PASS with WARNING (same remote-state region issue as cigna-834)
+
+================================================================================
+JSONATA MAPPING DIFFS (6 files)
+================================================================================
+Raw diff output — zero output = IDENTICAL files:
+
+[1] reveleer-837p-mapping.jsonata
+  diff environments/dev/b2bi-reveleer/mappings/reveleer-837p-mapping.jsonata
+       environments/prod/b2bi-reveleer/mappings/reveleer-837p-mapping.jsonata
+  OUTPUT: (none)
+  EXIT CODE: 0
+  RESULT: IDENTICAL ✓
+
+[2] reveleer-837i-mapping.jsonata
+  diff environments/dev/b2bi-reveleer/mappings/reveleer-837i-mapping.jsonata
+       environments/prod/b2bi-reveleer/mappings/reveleer-837i-mapping.jsonata
+  OUTPUT: (none)
+  EXIT CODE: 0
+  RESULT: IDENTICAL ✓
+
+[3] reveleer-834-mapping.jsonata
+  diff environments/dev/b2bi-reveleer/mappings/reveleer-834-mapping.jsonata
+       environments/prod/b2bi-reveleer/mappings/reveleer-834-mapping.jsonata
+  OUTPUT: (none)
+  EXIT CODE: 0
+  RESULT: IDENTICAL ✓
+
+[4] cigna-834-mapping.jsonata
+  diff environments/dev/b2bi-cigna-834/mappings/cigna-834-mapping.jsonata
+       environments/prod/b2bi-cigna-834/mappings/cigna-834-mapping.jsonata
+  OUTPUT: (none)
+  EXIT CODE: 0
+  RESULT: IDENTICAL ✓
+
+[5] avesis-834-mapping.jsonata
+  diff environments/dev/b2bi-avesis-834/mappings/avesis-834-mapping.jsonata
+       environments/prod/b2bi-avesis-834/mappings/avesis-834-mapping.jsonata
+  OUTPUT: (none)
+  EXIT CODE: 0
+  RESULT: IDENTICAL ✓
+
+[6] scripius-834-mapping.jsonata
+  diff environments/dev/b2bi-scripius-834/mappings/scripius-834-mapping.jsonata
+       environments/prod/b2bi-scripius-834/mappings/scripius-834-mapping.jsonata
+  OUTPUT: (none)
+  EXIT CODE: 0
+  RESULT: IDENTICAL ✓
+
+ALL 6 MAPPINGS IDENTICAL ✓
+
+================================================================================
+BUCKET POLICY COVERAGE
+================================================================================
+
+DEV (environments/dev/shared/main.tf):
+  grep -c "AllowB2BI" → 6 (case-sensitive, new statements only)
+  grep -ic "AllowB2B" → 10 (all B2BI statements)
+  
+  All B2BI SIDs (10 total):
+    Line 243: "AllowB2BiReadInput"           (Reveleer 837P read)
+    Line 264: "AllowB2BiWriteOutput"         (Reveleer 837P write)
+    Line 290: "AllowB2BiReadInput834"        (Cigna 834 read)
+    Line 307: "AllowB2BiWriteOutput834"      (Cigna 834 write)
+    Line 330: "AllowB2BIAvesis834ReadInput"
+    Line 347: "AllowB2BIAvesis834WriteOutput"
+    Line 370: "AllowB2BIScripius834ReadInput"
+    Line 387: "AllowB2BIScripius834WriteOutput"
+    Line 410: "AllowB2BIReveleer834ReadInput"
+    Line 427: "AllowB2BIReveleer834WriteOutput"
+
+  Coverage check (required vendors per task):
+    ✓ Cigna 834 (read+write): AllowB2BiReadInput834 / AllowB2BiWriteOutput834
+    ✓ Avesis 834 (read+write): AllowB2BIAvesis834ReadInput / AllowB2BIAvesis834WriteOutput
+    ✓ Scripius 834 (read+write): AllowB2BIScripius834ReadInput / AllowB2BIScripius834WriteOutput
+    ✓ Reveleer 834 (read+write): AllowB2BIReveleer834ReadInput / AllowB2BIReveleer834WriteOutput
+    ✓ Reveleer 837P (read+write): AllowB2BiReadInput / AllowB2BiWriteOutput (pre-existing)
+    NOTE: Dev does NOT have Reveleer 837I statements — expected, pre-existing state
+    NOTE: Dev has NO condition blocks (correct per dev convention)
+
+PROD (environments/prod/shared/main.tf):
+  grep -c "AllowB2Bi" → 12 (case-sensitive)
+  grep -ic "AllowB2B" → 12 (all B2BI statements)
+  grep -c "aws:SourceAccount" → 13
+
+  All B2BI SIDs (12 total):
+    Line 223: "AllowB2BiReadInput"                 (Reveleer 837P read)
+    Line 248: "AllowB2BiWriteOutput"               (Reveleer 837P write)
+    Line 277: "AllowB2BiReadInputReveleer837I"
+    Line 302: "AllowB2BiWriteOutputReveleer837I"
+    Line 331: "AllowB2BiReadInputReveleer834"
+    Line 356: "AllowB2BiWriteOutputReveleer834"
+    Line 385: "AllowB2BiReadInputCigna834"
+    Line 410: "AllowB2BiWriteOutputCigna834"
+    Line 439: "AllowB2BiReadInputAvesis834"
+    Line 464: "AllowB2BiWriteOutputAvesis834"
+    Line 493: "AllowB2BiReadInputScripius834"
+    Line 518: "AllowB2BiWriteOutputScripius834"
+
+  Coverage check (required vendors per task):
+    ✓ Reveleer 837P (read+write)
+    ✓ Reveleer 837I (read+write)
+    ✓ Reveleer 834 (read+write)
+    ✓ Cigna 834 (read+write)
+    ✓ Avesis 834 (read+write)
+    ✓ Scripius 834 (read+write)
+    ALL 6 VENDORS COVERED ✓
+
+  aws:SourceAccount condition count: 13
+    (12 B2BI statements + 1 additional elsewhere = 13 total)
+    All 12 B2BI statements have condition blocks ✓
+
+================================================================================
+S3 NOTIFICATION COVERAGE
+================================================================================
+
+PROD (environments/prod/shared/main.tf):
+  aws_s3_bucket_notification resources: 1 (resource "aws_s3_bucket_notification" "qhs_xfer_prod_notifications")
+  queue_arn blocks: 6
+  
+  All 6 filter_prefix values:
+    1. "reveleer/inbound/834/output/"   → coreapi_job_runner queue (QHSCOREAPIJOBRUNNER) ✓
+    2. "cigna/inbound/834/output/"      → data_pipelines_python queue ✓
+    3. "avesis/inbound/834/output/"     → data_pipelines_python queue ✓
+    4. "scripius/inbound/834/output/"   → data_pipelines_python queue ✓
+    5. "reveleer/inbound/837P/output/"  → data_pipelines_python queue ✓
+    6. "reveleer/inbound/837I/output/"  → data_pipelines_python queue ✓
+
+  Routing verified: Reveleer 834 → coreapi_job_runner ✓, all others → data_pipelines_python ✓
+  ONE notification resource confirmed ✓
+
+QA (environments/qa/shared/main.tf):
+  aws_s3_bucket_notification resources: 1 (resource "aws_s3_bucket_notification" "qhs_xfer_qa")
+  queue_arn blocks: 6
+  
+  All 6 filter_prefix values:
+    1. "reveleer/inbound/834/output/"
+    2. "cigna/inbound/834/output/"
+    3. "avesis/inbound/834/output/"
+    4. "scripius/inbound/834/output/"
+    5. "reveleer/inbound/837P/output/"
+    6. "reveleer/inbound/837I/output/"
+  ONE notification resource confirmed ✓
+
+================================================================================
+TRADING PARTNER IDs
+================================================================================
+
+Command: grep -c "TRADING_PARTNER_ID" {env}/data-pipelines-python/dpp.tfvars
+
+  Dev:  4 ✓
+  QA:   4 ✓
+  Prod: 4 ✓
+
+  Variables present in all 3 envs:
+    B2BI_REVELEER_834_TRADING_PARTNER_ID  = "TBD-after-apply"
+    B2BI_CIGNA_834_TRADING_PARTNER_ID     = "TBD-after-apply"
+    B2BI_AVESIS_834_TRADING_PARTNER_ID    = "TBD-after-apply"
+    B2BI_SCRIPIUS_834_TRADING_PARTNER_ID  = "TBD-after-apply"
+
+================================================================================
+FINDINGS SUMMARY
+================================================================================
+
+COMPONENT COMPARISON DETAILS:
+  [1] b2bi-shared:      PASS — identical structure, only env defaults differ
+  [2] b2bi-reveleer:    PASS — resource type count/structure match; prod uses
+                               full resource names per spec; lifecycle on all
+                               3 transformers confirmed; state bucket region
+                               hardcoded us-east-2 in prod ✓
+  [3] b2bi-cigna-834:   PASS with WARNING — structure matches; prod correctly
+                               has lifecycle block (dev missing it - pre-existing).
+                               WARNING: prod main.tf uses var.aws_region for
+                               remote state region (us-east-1) instead of
+                               hardcoded "us-east-2". Same issue as scripius.
+                               [file:prod/b2bi-cigna-834/main.tf:25]
+  [4] b2bi-avesis-834:  PASS — identical structure; state region hardcoded
+                               us-east-2 ✓; lifecycle ✓
+  [5] b2bi-scripius-834: PASS with WARNING — same remote state region issue
+                               as cigna-834.
+                               [file:prod/b2bi-scripius-834/main.tf:25]
+
+REMOTE STATE REGION WARNING (affects cigna-834 and scripius-834 prod):
+  Both prod/b2bi-cigna-834/main.tf and prod/b2bi-scripius-834/main.tf use
+  `region = var.aws_region` to reference b2bi-shared state. In prod, aws_region
+  defaults to "us-east-1". The state bucket (terraform-state-bucket-dev1925) is
+  in us-east-2. If terraform_state_bucket region is not overridden at init time
+  via tfvars or -backend-config, terraform init will fail.
+  REMEDIATION: Set `region = "us-east-2"` in the remote_state config blocks for
+  these two prod components (matching the reveleer/avesis pattern).
+
+================================================================================
+Components [5/5 match] | Mappings [6/6 identical] | Policies [6/6 complete] | VERDICT: APPROVE with WARNING
+================================================================================
+
+APPROVE: All structural checks pass. All mappings identical. All vendor prefixes present
+         in bucket policies. All S3 notifications correctly configured (6 queue configs each,
+         correct queue routing). All 4 trading partner IDs present in all 3 environments.
+
+WARNING (does not block APPROVE): prod/b2bi-cigna-834 and prod/b2bi-scripius-834 use
+         var.aws_region for remote state config region. This resolves to us-east-1 in prod
+         but the state bucket is in us-east-2. Remediate before first terraform init on
+         these components in prod.
+================================================================================

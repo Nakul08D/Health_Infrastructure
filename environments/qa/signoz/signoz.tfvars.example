@@ -1,0 +1,6 @@
+# SigNoz Configuration - QA Environment
+# This file contains Terraform variables for SigNoz monitoring platform
+
+aws_region  = "us-west-1"
+environment = "qa"
+key_name    = "testing"

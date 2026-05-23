@@ -1,0 +1,16 @@
+# Resource naming prefix (e.g., "HMSI-PAPA-837P-Dev")
+prefix = ""
+
+# Partnership display name
+partnership_name = ""
+
+# Partner contact email
+partnership_email = ""
+
+# Enable/disable JSONATA validation mapping
+validate_edi = true
+
+# Uncomment to override S3 paths
+# s3_bucket_name   = "qhs-xfer"
+# s3_837p_input_key  = "papa/inbound/837P/input/"
+# s3_837p_output_key = "papa/inbound/837P/output/"

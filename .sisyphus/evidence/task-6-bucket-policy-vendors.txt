@@ -1,0 +1,26 @@
+# QA Evidence - Task 6: Bucket Policy B2BI Vendors
+# Date: 2026-03-17
+
+## Scenario: All 5 B2BI vendor prefixes covered
+
+### Step 1: grep avesis/inbound/834
+    resources = ["${aws_s3_bucket.qhs_xfer.arn}/avesis/inbound/834/input/*"]
+      "${aws_s3_bucket.qhs_xfer.arn}/avesis/inbound/834/output/*",
+      "${aws_s3_bucket.qhs_xfer.arn}/avesis/inbound/834/failed/*",
+
+### Step 2: grep scripius/inbound/834
+    resources = ["${aws_s3_bucket.qhs_xfer.arn}/scripius/inbound/834/input/*"]
+      "${aws_s3_bucket.qhs_xfer.arn}/scripius/inbound/834/output/*",
+      "${aws_s3_bucket.qhs_xfer.arn}/scripius/inbound/834/failed/*",
+
+### Step 3: grep reveleer/inbound/834
+    resources = ["${aws_s3_bucket.qhs_xfer.arn}/reveleer/inbound/834/input/*"]
+      "${aws_s3_bucket.qhs_xfer.arn}/reveleer/inbound/834/output/*",
+      "${aws_s3_bucket.qhs_xfer.arn}/reveleer/inbound/834/failed/*",
+
+### Step 4: grep cigna/inbound/834
+    resources = ["${aws_s3_bucket.qhs_xfer.arn}/cigna/inbound/834/input/*"]
+      "${aws_s3_bucket.qhs_xfer.arn}/cigna/inbound/834/output/*",
+      "${aws_s3_bucket.qhs_xfer.arn}/cigna/inbound/834/failed/*",
+
+## RESULT: PASS - All 4 B2BI 834 vendor prefixes present

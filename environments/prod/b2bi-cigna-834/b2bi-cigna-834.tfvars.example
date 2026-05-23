@@ -1,0 +1,18 @@
+# B2BI CIGNA 834 Configuration - Example
+# Copy to b2bi-cigna-834.tfvars and fill in your values
+# PRODUCTION ENVIRONMENT
+
+aws_region             = "us-east-1"
+environment            = "prod"
+terraform_state_bucket = "terraform-state-bucket-dev1925"
+
+prefix = "CIGNA-834-Inbound"
+
+s3_bucket_name = "qhs-xfer-prod"
+s3_input_key   = "cigna/inbound/834/input/"
+s3_output_key  = "cigna/inbound/834/output/"
+
+partnership_name  = "CIGNA-834-Inbound-Partnership"
+partnership_email = "edi@cigna.com"
+
+validate_edi = true

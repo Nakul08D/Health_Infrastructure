@@ -1,0 +1,2 @@
+=== Scenario: JSONATA mapping byte-identical ===
+Files are identical (no diff output above)

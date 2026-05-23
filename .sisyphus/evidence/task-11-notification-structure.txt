@@ -1,0 +1,11 @@
+=== Task 11: Notification Structure ===
+aws_s3_bucket_notification resources: 1
+filter_prefix configs: 6
+
+--- filter_prefix values ---
+    filter_prefix = "reveleer/inbound/834/output/"
+    filter_prefix = "cigna/inbound/834/output/"
+    filter_prefix = "avesis/inbound/834/output/"
+    filter_prefix = "scripius/inbound/834/output/"
+    filter_prefix = "reveleer/inbound/837P/output/"
+    filter_prefix = "reveleer/inbound/837I/output/"

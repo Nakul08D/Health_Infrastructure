@@ -1,0 +1,83 @@
+# QA Environment Configuration for Data Pipelines Python
+aws_region  = "us-west-1"
+environment = "qa"
+
+# Naming
+ecs_cluster_name  = "data-pipelines-python-qa"
+ecs_service_name  = "data-pipelines-python-qa-service"
+ecs_task_family   = "data-pipelines-python-qa"
+container_name    = "data-pipelines-python-qa"
+
+# Compute
+ecs_task_cpu      = "512"
+ecs_task_memory   = "1024"
+container_port    = 8000
+ecs_desired_count = 1
+
+# ECR
+ecr_repository_name      = "data-pipelines-python-qa"
+ecr_image_tag_mutability = "MUTABLE"
+ecr_scan_on_push         = true
+docker_image_tag         = "latest"
+
+# IAM
+task_execution_role_name = "ecsTaskExecutionRole"
+task_role_name           = "ecsTaskExecutionRole"
+
+# Networking (QA VPC in us-west-1)
+vpc_id = "vpc-09cd8663c2b84b41f"
+subnet_ids = [
+  "subnet-0178715868c6eb836",
+  "subnet-02f989d1852fb8d6e"
+]
+# Load Balancer Subnets (PUBLIC subnets required for internet-facing ALB)
+alb_subnet_ids = [
+  "subnet-0d4f0431f35096e15", # us-west-1a public subnet (192.168.1.0/24)
+  "subnet-083dea3ee5ba5d539"  # us-west-1b public subnet (192.168.2.0/24)
+]
+ecs_security_group_name = "data-pipelines-python-qa-ecs-sg"
+security_group_ids      = []
+
+# Load Balancer
+alb_name                          = "data-pipelines-python-qa-alb"
+alb_security_group_name           = "data-pipelines-python-qa-alb-sg"
+target_group_name                 = "data-pipelines-python-qa-tg"
+health_check_path                 = "/health"
+health_check_grace_period_seconds = 120
+
+# Temporarily disable HTTPS until certificate is provisioned in us-west-1
+enable_https        = false
+ssl_certificate_arn = ""
+
+# Logs
+log_retention_days = 7
+
+# Secrets Manager
+secrets_manager_secret_name = "data-pipelines-python-qa"
+
+# Secret values - populate with actual values before apply
+# secret_values = {
+#   API_ENV                                  = "qa"
+#   API_HOST                                 = "0.0.0.0"
+#   API_PORT                                 = "8000"
+#   AWS_REGION                               = "us-west-1"
+#   CONNECTURE_BASE_PREFIX                   = "connecture"
+#   CONNECTURE_DELETE_REMOTE_AFTER_SUCCESS   = "false"
+#   CONNECTURE_REMOTE_PATH                   = "/path"
+#   CONNECTURE_SECRET_NAME                   = "connecture-sftp-qa"
+#   CONNECTURE_SFTP_HOST                     = "sftp.example.com"
+#   CONNECTURE_SFTP_PORT                     = "22"
+#   CONNECTURE_SFTP_USER                     = "user"
+#   COREAPI_BASE_URL                         = "https://qa-api.healthy-ms.com"
+#   LOG_LEVEL                                = "INFO"
+#   S3_BUCKET                                = "qhs-xfer-qa"
+#   SERVICE_NAME                             = "data-pipelines-python-qa"
+#   VENDORS                                  = "connecture,medwatch"
+#   SQS_QUEUE_URL                            = ""
+#   ENABLE_SQS_LISTENER                      = "false"
+# }
+
+# Extra environment variables can be appended here:
+# extra_environment = [
+#   { name = "EXAMPLE_VAR" , value = "value" }
+# ]

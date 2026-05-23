@@ -1,0 +1,137 @@
+# AWS Configuration
+aws_region  = "us-east-1"
+environment = "prod"
+aws_profile = "default"
+
+# VPC and Networking
+vpc_id            = "vpc-xxxxxxxxxxxxxxxxx"  # VPC-Prod (example placeholder)
+public_subnet_id  = "subnet-xxxxxxxxxxxxxxxxx"  # Prod-sub-1a (example placeholder for public subnet)
+
+# Elastic IP for NAT Gateway
+nat_eip_allocation_id = "eipalloc-xxxxxxxxxxxxxxxxx"  # Example placeholder for EIP allocation ID
+
+# Private Subnets Configuration
+availability_zones = ["us-east-1a", "us-east-1b", "us-east-1c", "us-east-1d", "us-east-1e", "us-east-1f"]
+private_subnet_cidrs = [
+  "10.0.7.0/24",   # Prod-Pvt-Sub-1a
+  "10.0.8.0/24",   # Prod-Pvt-Sub-1b
+  "10.0.9.0/24",   # Prod-Pvt-Sub-1c
+  "10.0.10.0/24",  # Prod-Pvt-Sub-1d
+  "10.0.11.0/24",  # Prod-Pvt-Sub-1e
+  "10.0.12.0/24"   # Prod-Pvt-Sub-1f
+]
+
+# IAM Role
+task_execution_role_name = "ecsTaskExecutionRole-prod"
+
+# Feature Flags
+enable_networking    = true
+enable_associations  = true
+
+# Secrets Manager Configuration
+# SMTP configuration for Office 365 (Qualexa Healthcare)
+smtp_config = {
+  username = "your-smtp-username@example.com"
+  password = "your-smtp-password"
+  host     = "smtp.office365.com"
+  port     = "587"
+}
+
+# SFTP configuration for Nations Benefits
+sftp_config = {
+  username = "your-sftp-username"
+  password = "your-sftp-password"
+  host     = "sftp.example.com"
+  port     = "22"
+}
+
+# SFTP configuration for Greenback Health
+greenback_health_sftp_config = {
+  host     = "your-greenback-health-host"
+  username = "your-greenback-health-username"
+  password = "your-greenback-health-password" # pragma: allowlist secret
+  port     = "22"
+}
+
+# Connecture CMS API configuration
+connecture_cms_key_config = {
+  API_KEY    = "your-connecture-api-key"
+  SECRET_KEY = "your-connecture-secret-key"
+}
+
+# Sunfire SFTP configuration
+sunfire_sftp_config = {
+  hostname = "your-sunfire-hostname"
+  username = "your-sunfire-username"
+  password = "your-sunfire-password"
+}
+
+# Nomi Card ID SFTP configuration
+nomi_sftp_config = {
+  username   = "your-nomi-username"
+  host       = "your-nomi-hostname"
+  port       = "22"
+  privateKey = "-----BEGIN OPENSSH PRIVATE KEY-----\nyour-private-key-here\n-----END OPENSSH PRIVATE KEY-----"
+}
+
+# CAS Benefits SFTP credentials (shared secret name across environments)
+cas_benefits_sftp_credentials = {
+  AGENT    = "CAS_BENEFITS"
+  HOST     = "sftp.cas-benefits.example.com"
+  PORT     = "22"
+  PASSWORD = "replace-with-cas-benefits-password"
+}
+
+# Smart Data Solutions (SDS) FTP configuration
+sds_ftp_config = {
+  HOST     = "ftp.smartdatasolutions.example.com"
+  USERNAME = "replace-with-sds-username"
+  PASSWORD = "replace-with-sds-password"
+  PORT     = "22"
+}
+
+# AKOS MD SFTP configuration (shared secret name across environments)
+akos_md_sftp_config = {
+  host     = "replace-with-akos-md-host"
+  username = "replace-with-akos-md-username"
+  password = "replace-with-akos-md-password"
+  port     = "22"
+}
+
+# Medxoom SFTP configuration (shared secret name across environments)
+medxoom_sftp_config = {
+  host     = "replace-with-medxoom-host"
+  username = "replace-with-medxoom-username"
+  password = "replace-with-medxoom-password"
+  port     = "22"
+}
+############################
+## AWS Transfer Family    ##
+## (SFTP Endpoint)        ##
+############################
+
+# Enable AWS Transfer Family SFTP endpoint
+enable_transfer_family_sftp = true
+
+# Endpoint type: VPC (recommended for security) or PUBLIC
+transfer_family_endpoint_type = "VPC"
+
+# Subnet IDs for VPC-hosted endpoint (leave empty to auto-select first 2 private subnets)
+# transfer_family_vpc_subnet_ids = ["subnet-xxxxx", "subnet-yyyyy"]
+transfer_family_vpc_subnet_ids = []
+
+# Security group IDs (leave empty to auto-create)
+transfer_family_security_group_ids = []
+
+# Enable CloudWatch logging for SFTP activities
+transfer_family_enable_logging = true
+
+# CloudWatch log retention period (in days)
+transfer_family_log_retention_days = 7
+############################
+## Transfer Family SFTP    ##
+## Users Configuration     ##
+############################
+
+# Password for qualexa-staff SFTP user
+transfer_family_qualexa_staff_password = "your-secure-password-here" # pragma: allowlist secret

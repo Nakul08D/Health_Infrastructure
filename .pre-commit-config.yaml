@@ -1,0 +1,52 @@
+# Pre-commit hooks for secret detection and code quality
+# Install: pip install pre-commit
+# Setup: pre-commit install
+# Run manually: pre-commit run --all-files
+
+repos:
+  # Detect secrets using Yelp's detect-secrets
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args:
+          - '--baseline'
+          - '.secrets.baseline'
+          - '--exclude-files'
+          - '.*\.tfvars$'
+          - '--exclude-files'
+          - '.*\.tfvars\.json$'
+          - '--exclude-files'
+          - '.*\.tfvars\.example$'
+          - '--exclude-files'
+          - '.*\.md$'
+          - '--exclude-files'
+          - '.*README.*'
+          - '--exclude-files'
+          - '.*GUIDE.*'
+          - '--exclude-files'
+          - '.*SUMMARY.*'
+
+  # General pre-commit hooks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: mixed-line-ending
+        args: ['--fix=lf']
+        name: "Fix mixed line endings"
+      - id: trailing-whitespace
+        exclude: '.*\.md$'
+      - id: end-of-file-fixer
+      - id: check-yaml
+        args: ['--unsafe']
+      - id: check-added-large-files
+        args: ['--maxkb=1000']
+      - id: check-merge-conflict
+      - id: detect-private-key
+        exclude: '.*\.tfvars\.example$'
+      - id: check-case-conflict
+      - id: no-commit-to-branch
+        args: ['--branch', 'dev', '--branch', 'main', '--branch', 'master']
+
+# Configuration for detect-secrets
+# To update baseline: detect-secrets scan --baseline .secrets.baseline

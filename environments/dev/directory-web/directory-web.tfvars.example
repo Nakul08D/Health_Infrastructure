@@ -1,0 +1,53 @@
+# AWS Configuration
+aws_region  = "us-east-2"
+environment = "dev"
+
+# ECS Configuration
+cluster_name = "directory-web-dev"
+service_name = "directory-web-service"
+task_family  = "directory-web-dev"
+
+# Container Configuration
+container_name   = "directory-web"
+container_port   = 80
+container_memory = 1024
+
+# Task Configuration
+task_cpu    = "512"
+task_memory = "1024"
+
+# Service Configuration
+desired_count = 1
+
+# ECR Configuration
+ecr_repository_name = "directory-web-dev"
+ecr_image_tag       = "latest"
+
+# Network Configuration
+vpc_id = "vpc-00c06bd76378f5310"
+subnet_ids = [
+  "subnet-08a5ce70db6a55be0",
+  "subnet-0990c97df0b8b176c",
+  "subnet-0ff07c954589048e5"
+]
+
+# Load Balancer Configuration
+alb_name                  = "Directory-web-dev"
+alb_security_group_name   = "directory-web-alb"
+target_group_name         = "directory-web-tg"
+health_check_grace_period = 120
+
+# IAM Configuration
+task_role_arn      = "arn:aws:iam::529088256236:role/ecsTaskExecutionRole"
+execution_role_arn = "arn:aws:iam::529088256236:role/ecsTaskExecutionRole"
+
+# SSL Configuration
+ssl_certificate_arn = "arn:aws:acm:us-east-2:529088256236:certificate/3a5d00b0-6f0e-4a69-af20-5ff5b5ca9f1e"
+
+# Environment Variables for Container
+vite_encryption_key        = "local-key"
+vite_keycloak_realm        = "master"
+vite_coreapi_base_url      = "https://dev-api.healthy-ms.com"
+vite_keycloak_url          = "https://keymaster-dev.qualexahealthcare.com"
+vite_keycloak_client_id    = "React frontend"
+vite_keycloak_redirect_uri = "https://dev-directory.healthy-ms.com/"

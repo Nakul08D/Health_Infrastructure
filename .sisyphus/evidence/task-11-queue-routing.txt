@@ -1,0 +1,34 @@
+=== Task 11: Queue Routing ===
+Reveleer 834 → coreapi_job_runner:
+    queue_arn     = aws_sqs_queue.coreapi_job_runner.arn
+
+All queue_arn assignments:
+    filter_prefix = "reveleer/inbound/834/output/"
+  }
+
+  # Cigna 834 output → Data Pipelines Python queue
+--
+    filter_prefix = "cigna/inbound/834/output/"
+  }
+
+  # Avesis 834 output → Data Pipelines Python queue
+--
+    filter_prefix = "avesis/inbound/834/output/"
+  }
+
+  # Scripius 834 output → Data Pipelines Python queue
+--
+    filter_prefix = "scripius/inbound/834/output/"
+  }
+
+  # Reveleer 837P output → Data Pipelines Python queue
+--
+    filter_prefix = "reveleer/inbound/837P/output/"
+  }
+
+  # Reveleer 837I output → Data Pipelines Python queue
+--
+    filter_prefix = "reveleer/inbound/837I/output/"
+  }
+
+  depends_on = [

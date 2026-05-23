@@ -1,0 +1,57 @@
+# AWS Configuration
+aws_region     = "us-east-2"
+environment    = "dev"
+aws_account_id = "529088256236"
+
+# ECR Configuration
+ecr_repository_name      = "enroll-web-dev"
+ecr_image_tag_mutability = "MUTABLE"
+ecr_scan_on_push         = false
+
+# ECS Configuration
+ecs_cluster_name         = "enroll-web-dev"
+ecs_service_name         = "enroll-web-dev"
+ecs_service_name_api     = "enroll-web-dev-api"
+ecs_task_family          = "enroll-web-dev"
+ecs_task_cpu             = "512"
+ecs_task_memory          = "1024"
+ecs_desired_count_frontend = 1
+ecs_desired_count_api      = 1
+
+# Container Configuration
+container_name           = "enroll-web"
+container_port_frontend  = 3000
+container_port_api       = 3001
+container_memory         = 1024
+docker_image_tag         = "latest"
+
+# Task Execution Role
+task_execution_role_name = "ecsTaskExecutionRole"
+
+# VPC and Networking
+vpc_id = "vpc-00c06bd76378f5310"
+alb_subnet_ids = [
+  "subnet-08a5ce70db6a55be0",  # us-east-2a
+  "subnet-0990c97df0b8b176c",  # us-east-2c
+  "subnet-0ff07c954589048e5"   # us-east-2b
+]
+
+# Load Balancer Configuration
+alb_name                            = "enroll-web-dev"
+alb_security_group_name             = "enroll-web-alb"
+target_group_name_frontend          = "enroll-web-tg"
+target_group_name_api               = "enroll-web-dev-api"
+ssl_certificate_arn                 = "arn:aws:acm:us-east-2:529088256236:certificate/3a5d00b0-6f0e-4a69-af20-5ff5b5ca9f1e"
+health_check_grace_period_seconds   = 120
+
+# Health Check Configuration
+health_check_path_frontend = "/"
+health_check_path_api      = "/api/config"
+
+# CloudWatch Logs
+log_retention_days = 7
+
+# Application Environment Variables
+node_env         = "development"
+vite_api_url     = "https://dev-enroll.healthy-ms.com"
+coreapi_base_url = "https://dev-api.healthy-ms.com"

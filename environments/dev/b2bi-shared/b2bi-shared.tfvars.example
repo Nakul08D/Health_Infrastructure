@@ -1,0 +1,12 @@
+# B2BI Shared Configuration - Example
+# Copy to b2bi-shared.tfvars and fill in your values
+
+aws_region  = "us-east-2"
+environment = "dev"
+
+# B2BI Profile Configuration (shared across all pipelines)
+profile_name          = "YourOrg-EDI-Profile"
+profile_business_name = "Your Organization Name"
+profile_email         = "edi@yourorg.com"
+profile_phone         = "+1-800-555-0000"
+profile_logging       = "ENABLED"  # ENABLED or DISABLED
